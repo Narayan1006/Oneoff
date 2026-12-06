@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: OneOff API
+  version: 0.2.0
+  description: OneOff single-owner UI component drop platform (Milestone 1 + Milestone 2).
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service is up
+  /api/auth/register:
+    post:
+      summary: Register a new MEMBER account (role field ignored)
+      responses:
+        '201': { description: Created }
+        '400': { description: Validation error }
+        '409': { description: Duplicate email or username }
+        '429': { description: Rate limit exceeded }
+  /api/auth/login:
+    post:
+      summary: Authenticate and issue access + refresh JWTs
+      responses:
+        '200': { description: Token pair }
+        '401': { description: Invalid credentials (generic) }
+        '429': { description: Rate limit exceeded }
+  /api/auth/refresh:
+    post:
+      summary: Rotate refresh token and issue new token pair
+      responses:
+        '200': { description: New token pair }
+        '401': { description: Invalid, expired, wrong-type, or reused refresh token }
+  /api/auth/logout:
+    post:
+      summary: Revoke refresh token(s) for authenticated user
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Logged out }
+        '401': { description: Unauthorized }
+  /api/me:
+    get:
+      summary: Get current authenticated user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: User profile }
+        '401': { description: Unauthorized }
+  /api/admin/ping:
+    get:
+      summary: Admin-only authorization check endpoint
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Admin OK }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

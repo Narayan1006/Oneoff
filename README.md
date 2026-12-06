@@ -43,10 +43,14 @@ flowchart LR
 ## Honesty Rule & Known Limitations
 - **Copying vs. Ownership**: OneOff **does not claim to prevent copying**. Screenshots of previews cannot be technically prevented. We enforce ownership records, a one-claim-only guarantee, strict access control on source code, watermarked low-resolution previews, and leak traceability (`LICENSE.txt`, header comments, SHA-256 hashes, and download audit logs).
 - **Third-Party LLM Data Notice**: For the optional tweak assistant (`oneoff.ai.tweak.enabled`), the owner's component source code is sent to the configured third-party LLM provider.
-- **Single-Instance Limiter & Scheduler**: In v1, the in-memory rate limiter and `@Scheduled` jobs run per-process and would be replaced by Redis + ShedLock in a multi-instance production deployment.
+- **Single-Instance Limiter & Scheduler**: In v1, the in-memory rate limiter (on login, register, claim, download, and AI) and `@Scheduled` jobs run per-process and would be replaced by Redis + ShedLock in a multi-instance production deployment.
 - **Performance Metrics**: Claim p95 latency (`[ADD_METRIC] ms`) and load test results will be recorded after Milestone 6.
 
 ---
+
+## Local Java 21 Build Note
+- CI builds with **Eclipse Temurin Java 21** (`.github/workflows/ci.yml`).
+- Locally, `backend/pom.xml` sets `<java.version>21</java.version>` (compiling with `--release 21`), and `docker compose up --build` uses `maven:3.9.9-eclipse-temurin-21` so the build runs on Java 21 even if the host has a newer JDK installed. To run Maven directly on the host with Java 21, point `JAVA_HOME` to a JDK 21 installation.
 
 ## Documentation
 - [PRD](file:///c:/projects/Oneoff/Oneoff/docs/01-prd.md)
@@ -57,3 +61,5 @@ flowchart LR
 - [Test Plan](file:///c:/projects/Oneoff/Oneoff/docs/06-test-plan.md)
 - [Milestones & Interview Prep](file:///c:/projects/Oneoff/Oneoff/docs/07-milestones.md)
 - [ADRs](file:///c:/projects/Oneoff/Oneoff/docs/adr/ADR-001-modular-monolith.md)
+- [OpenAPI Spec](file:///c:/projects/Oneoff/Oneoff/docs/openapi.yaml)
+- [Engineering Notes](file:///c:/projects/Oneoff/Oneoff/docs/NOTES.md)

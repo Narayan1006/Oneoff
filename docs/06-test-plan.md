@@ -12,10 +12,10 @@
 
 | Req ID | Test Type | Test Name | Where It Runs |
 | --- | --- | --- | --- |
-| **FR-1** | Integration | `AuthRoleIT.registerCreatesMemberIgnoringRoleAndRejectsDuplicates` | Testcontainers / CI |
-| **FR-2** | Integration | `JwtSecurityIT.loginReturnsTokensAndRejectsBadPassword` | Testcontainers / CI |
-| **FR-3** | Integration | `JwtSecurityIT.refreshTokenRejectedAsAccessToken` | Testcontainers / CI |
-| **FR-4** | Integration | `AuthRoleIT.registerCannotSetAdminAndMemberGets403OnAdminRoutes` | Testcontainers / CI |
+| **FR-1** | Integration | `AuthAndSecurityIT.registerIgnoresRoleAndHandlesDuplicateEmailSafely` | Testcontainers / CI |
+| **FR-2** | Integration | `AuthAndSecurityIT.loginGenericErrorAndAccessMeAndNoSecretsLogged` | Testcontainers / CI |
+| **FR-3** | Integration | `AuthAndSecurityIT.tokenValidationExpiredTamperedAndTypeChecks` & `refreshRotationReuseDetectionAndLogout` | Testcontainers / CI |
+| **FR-4** | Integration | `AuthAndSecurityIT.roleAuthorizationMemberGets403AndAdminGets200` | Testcontainers / CI |
 | **FR-5** | Integration | `AdminUploadIT.adminUploadsComponentAndStoresPrivateOriginals` | Testcontainers / CI |
 | **FR-6** | Unit | `ZipValidatorTest.rejectsZipSlipZipBombExecutablesAndNodeModules` | JUnit 5 / CI |
 | **FR-7** | Unit | `AdminUploadServiceTest.neverInvokesExternalProcessOnUpload` | JUnit 5 / CI |
@@ -45,8 +45,8 @@
 | **NFR-2** | Integration | `ClaimConcurrencyIT.fiveParallelClaimsByOneUserRespectQuota` | Testcontainers / CI |
 | **NFR-3** | Integration | `ClaimConcurrencyIT.concurrentClaimConfirmCancelAndExpiryNeverDeadlock` | Testcontainers / CI |
 | **NFR-4** | Unit / Boot | `StartupConfigTest.failsWithoutJwtSecret` | Spring Boot Test / CI |
-| **NFR-5** | Integration | `AuthRateLimitIT.loginBurstReturns429` | Testcontainers / CI |
-| **NFR-6** | Integration | `LoggingRedactionTest.errorAndRequestLogsNeverContainSecrets` | Testcontainers / CI |
+| **NFR-5** | Integration | `AuthAndSecurityIT.rateLimitOnLoginAndRegisterReturns429WithRetryAfter` | Testcontainers / CI |
+| **NFR-6** | Integration | `AuthAndSecurityIT.loginGenericErrorAndAccessMeAndNoSecretsLogged` | Testcontainers / CI |
 | **NFR-7** | Load | `k6/claim-load.js` (p95 latency under load) | k6 against Docker Compose |
 | **NFR-8** | CI Pipeline | `.github/workflows/ci.yml` runs full suite with no external API keys | GitHub Actions |
 

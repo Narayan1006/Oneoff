@@ -10,3 +10,19 @@ spring:
 oneoff:
   security:
     jwt-secret: test-jwt-secret-key-with-at-least-32-characters
+    jwt-access-ttl-seconds: 900
+    jwt-refresh-ttl-seconds: 604800
+    allowed-origins: http://localhost:5173
+  admin:
+    seed:
+      enabled: true
+      email: admin@oneoff.local
+      username: admin
+      password: StrongTestAdminPassword123!
+  rate-limit:
+    login:
+      max-requests: 10
+      window-seconds: 60
+    register:
+      max-requests: 5
+      window-seconds: 60
