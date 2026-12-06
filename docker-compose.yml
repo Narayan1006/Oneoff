@@ -40,7 +40,7 @@ services:
       - oneoff_storage:/data
 
   k6:
-    image: grafana/k6:latest
+    image: grafana/k6:2.4.0
     profiles: ["perf"]
     depends_on:
       backend:

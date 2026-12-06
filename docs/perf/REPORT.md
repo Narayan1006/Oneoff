@@ -1,9 +1,11 @@
 # OneOff — Milestone 6 Performance Report
 
 - **Date**: 2026-12-06
+- **App Git Commit**: `4d808f3020d4135f66498b42b14d09f2a657d380` (base M6 commit; Scenario 3 scripts updated in follow-up commit)
 - **Environment**: Docker Desktop `29.8.1` (`20 CPUs`, `7.61 GiB` / `8,172,437,504 B` RAM allocated to Docker)
-- **Versions**: Java `21` (Temurin JRE), Spring Boot `4.1.3`, PostgreSQL `16.15` (`pgvector/pgvector:pg16`), `grafana/k6:latest`
-- **Profile**: `SPRING_PROFILES_ACTIVE=loadtest`, `LOADTEST_ENABLED=true` (test-only; raises rate limits and seeds 100 users + 25 components)
+- **Versions**: Java `21` (Temurin JRE), Spring Boot `4.1.3`, PostgreSQL `16.15` (`pgvector/pgvector:pg16`), `grafana/k6:2.4.0` (`k6 v2.4.0`)
+- **Profile**: `SPRING_PROFILES_ACTIVE=loadtest`, `LOADTEST_ENABLED=true` (test-only; raises rate limits and seeds 100 users + 100 components with 5s hold TTL and 1s expiry job interval for Scenario 3)
+- **Measurement Caveat**: k6 and the backend/PostgreSQL containers shared the same local Windows/Docker host. These are **local reproducibility and correctness measurements**, not production capacity claims.
 
 ---
 
@@ -40,16 +42,17 @@ Get-Content perf\check-invariants.sql -Raw | docker exec -i oneoff-postgres-1 ps
 
 ---
 
-## Scenario 3: Mixed Contention (50 VUs, 2 Minutes, 20 Components) + SQL Invariant Check
+## Scenario 3: Mixed Contention (50 VUs, 2 Minutes, Replenished Pool + 5s Hold TTL) + SQL Invariant Check
 *Raw JSONs: `docs/perf/raw/scenario3-run1.json` .. `run3.json`*
+To ensure contention remained meaningful for the entire 2-minute window instead of exhausting all `AVAILABLE` components early, Scenario 3 seeds 100 components with a 5s hold TTL (`1s` expiry interval) and runs a concurrent `replenisher` (`POST /api/loadtest/replenish`, +25 `AVAILABLE` components every 5s). All 3 runs ended with **660–685 `AVAILABLE` components** remaining (`100%` of the 2-minute window had active claimable inventory).
 
-| Run | 2xx | 409 | 503 | 429 | Throughput | p50 | p95 | SQL Invariants |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Run 1 | 104 | 760,807 | 0 | 0 | 6,174.6 req/s | 6.71 ms | 17.77 ms | **0 violations** |
-| Run 2 | 84 | 740,083 | 0 | 0 | 5,973.8 req/s | 6.83 ms | 18.33 ms | **0 violations** |
-| Run 3 | 82 | 762,667 | 0 | 0 | 6,152.9 req/s | 6.65 ms | 17.77 ms | **0 violations** |
+| Run | Holds (`201`) | Confirms (`200`) | Cancels (`200`) | Expiries (SQL) | Final `ACQUIRED` / `AVAILABLE` | `409 COMPONENT_UNAVAILABLE` | `409 ACTIVE_HOLD_EXISTS` | `409 QUOTA_EXCEEDED` | `503` / `429` | Throughput | p50 | p95 | SQL Invariants |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Run 1 | 267 | 40 | 211 | 16 | 40 / 685 | 827,827 | 39 | 4 | 0 / 0 | 6,728.0 req/s | 5.71 ms | 16.62 ms | **0 violations** |
+| Run 2 | 302 | 40 | 244 | 18 | 40 / 685 | 820,908 | 43 | 0 | 0 / 0 | 6,662.1 req/s | 5.81 ms | 16.60 ms | **0 violations** |
+| Run 3 | 493 | 40 | 405 | 48 | 40 / 660 | 763,905 | 230 | 15 | 0 / 0 | 6,220.2 req/s | 6.00 ms | 18.61 ms | **0 violations** |
 
 ---
 
 ## Optimization Decision
-No bottleneck required intervention: read load sustained `~8,115–8,377 req/s` at `14.23–14.88 ms` p95 with `0.000%` errors, and mixed contention had `0` `503` lock timeouts. Adding `ETag` / `Cache-Control` on `/api/components/{id}/preview` was evaluated and deferred as unnecessary at this throughput.
+No bottleneck required intervention: read load sustained `~8,115–8,377 req/s` at `14.23–14.88 ms` p95 with `0.000%` errors, and mixed contention with continuous replenishment had `0` `503` lock timeouts and `0` SQL invariant violations across all 3 runs. Adding `ETag` / `Cache-Control` on `/api/components/{id}/preview` was evaluated and deferred as unnecessary at this throughput.

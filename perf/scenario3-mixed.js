@@ -1,5 +1,5 @@
 import http from 'k6/http';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://backend:8080';
@@ -8,14 +8,35 @@ const ADMIN_EMAIL = __ENV.ADMIN_EMAIL || 'admin@oneoff.local';
 const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD || 'StrongLocalAdminPassword123!';
 const RUN_NAME = __ENV.RUN_NAME || 'scenario3-run1';
 
-const status2xx = new Counter('mixed_status_2xx');
-const status409 = new Counter('mixed_status_409');
+const hold201 = new Counter('mixed_hold_201');
+const confirm200 = new Counter('mixed_confirm_200');
+const cancel200 = new Counter('mixed_cancel_200');
+const err409Unavail = new Counter('mixed_409_component_unavailable');
+const err409ActiveHold = new Counter('mixed_409_active_hold');
+const err409Quota = new Counter('mixed_409_quota');
+const err409Expired = new Counter('mixed_409_hold_expired');
+const err409Other = new Counter('mixed_409_other');
 const status503 = new Counter('mixed_status_503');
 const status429 = new Counter('mixed_status_429');
 
 export const options = {
-  vus: 50,
-  duration: '2m',
+  scenarios: {
+    mixed: {
+      executor: 'constant-vus',
+      vus: 50,
+      duration: '2m',
+      exec: 'mixedWorker',
+    },
+    replenisher: {
+      executor: 'constant-arrival-rate',
+      rate: 1,
+      timeUnit: '5s',
+      duration: '2m',
+      preAllocatedVUs: 1,
+      maxVUs: 2,
+      exec: 'replenishWorker',
+    },
+  },
 };
 
 export function setup() {
@@ -29,7 +50,7 @@ export function setup() {
     headers: { Authorization: `Bearer ${adminToken}` },
   });
 
-  const compRes = http.get(`${BASE_URL}/api/components?status=AVAILABLE&size=20`);
+  const compRes = http.get(`${BASE_URL}/api/components?status=AVAILABLE&size=50`);
   const componentIds = compRes.json('content').map((c) => c.id);
 
   const tokens = [];
@@ -41,45 +62,76 @@ export function setup() {
     );
     tokens.push(res.json('accessToken'));
   }
-  return { componentIds, tokens };
+  return { componentIds, tokens, adminToken };
 }
 
-function track(res) {
-  if (res.status >= 200 && res.status < 300) status2xx.add(1);
-  else if (res.status === 409) status409.add(1);
-  else if (res.status === 503) status503.add(1);
-  else if (res.status === 429) status429.add(1);
+function trackError(res) {
+  if (res.status === 409) {
+    let code = '';
+    try { code = res.json('code') || ''; } catch (e) {}
+    if (code === 'COMPONENT_UNAVAILABLE') err409Unavail.add(1);
+    else if (code === 'ACTIVE_HOLD_EXISTS') err409ActiveHold.add(1);
+    else if (code === 'QUOTA_EXCEEDED') err409Quota.add(1);
+    else if (code === 'HOLD_EXPIRED') err409Expired.add(1);
+    else err409Other.add(1);
+  } else if (res.status === 503) {
+    status503.add(1);
+  } else if (res.status === 429) {
+    status429.add(1);
+  }
 }
 
-export default function (data) {
+export function replenishWorker(data) {
+  const res = http.post(`${BASE_URL}/api/loadtest/replenish`, null, {
+    headers: { Authorization: `Bearer ${data.adminToken}` },
+  });
+  if (res.status === 200) {
+    const added = res.json();
+    if (Array.isArray(added) && added.length > 0) {
+      data.componentIds.push(...added);
+    }
+  }
+}
+
+export function mixedWorker(data) {
   const token = data.tokens[(__VU - 1) % data.tokens.length];
-  const compId = data.componentIds[Math.floor(Math.random() * data.componentIds.length)];
+  // Focus on recent/available window so contention stays hot
+  const poolSize = Math.min(data.componentIds.length, 40);
+  const start = Math.max(0, data.componentIds.length - poolSize);
+  const compId = data.componentIds[start + Math.floor(Math.random() * poolSize)];
 
   const holdRes = http.post(`${BASE_URL}/api/components/${compId}/holds`, null, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  track(holdRes);
-  check(holdRes, { 'hold no 500': (r) => r.status < 500 || r.status === 503 });
-
   if (holdRes.status === 201) {
+    hold201.add(1);
     const claimId = holdRes.json('id');
-    if (Math.random() < 0.5) {
+    const r = Math.random();
+    if (r < 0.80) {
+      const delRes = http.del(`${BASE_URL}/api/claims/${claimId}`, null, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (delRes.status === 200) cancel200.add(1);
+      else trackError(delRes);
+      check(delRes, { 'cancel no 500': (res) => res.status < 500 || res.status === 503 });
+    } else if (r < 0.92) {
       const confRes = http.post(`${BASE_URL}/api/claims/${claimId}/confirm`, null, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Idempotency-Key': `k6-${__VU}-${__ITER}-${claimId}`.slice(0, 64),
         },
       });
-      track(confRes);
-      check(confRes, { 'confirm no 500': (r) => r.status < 500 || r.status === 503 });
+      if (confRes.status === 200) confirm200.add(1);
+      else trackError(confRes);
+      check(confRes, { 'confirm no 500': (res) => res.status < 500 || res.status === 503 });
     } else {
-      const delRes = http.del(`${BASE_URL}/api/claims/${claimId}`, null, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      track(delRes);
-      check(delRes, { 'cancel no 500': (r) => r.status < 500 || r.status === 503 });
+      // Leave held for 5s TTL expiry job
+      sleep(0.05);
     }
+  } else {
+    trackError(holdRes);
   }
+  check(holdRes, { 'hold no 500': (res) => res.status < 500 || res.status === 503 });
 }
 
 export function handleSummary(data) {

@@ -108,9 +108,20 @@ public class LoadTestSeedConfig implements ApplicationRunner {
         }
 
         byte[] sampleJpeg = createSampleJpeg();
+        saveAvailableBatch(componentCount, sampleJpeg, now);
+        log.info("LOADTEST profile seeded {} users and {} AVAILABLE components", userCount, componentCount);
+    }
+
+    public List<UUID> replenishAvailable(int count) throws IOException {
+        byte[] sampleJpeg = createSampleJpeg();
+        List<Component> saved = saveAvailableBatch(count, sampleJpeg, clock.instant());
+        return saved.stream().map(Component::getId).toList();
+    }
+
+    private List<Component> saveAvailableBatch(int count, byte[] sampleJpeg, Instant now) throws IOException {
         List<Component> comps = new ArrayList<>();
         ComponentCategory[] cats = ComponentCategory.values();
-        for (int i = 0; i < componentCount; i++) {
+        for (int i = 0; i < count; i++) {
             String previewKey = storageService.savePublicPreview(sampleJpeg, ".jpg");
             comps.add(new Component(
                 UUID.randomUUID(),
@@ -128,8 +139,7 @@ public class LoadTestSeedConfig implements ApplicationRunner {
                 now
             ));
         }
-        componentRepository.saveAll(comps);
-        log.info("LOADTEST profile seeded {} users and {} AVAILABLE components", userCount, componentCount);
+        return componentRepository.saveAll(comps);
     }
 
     private static byte[] createSampleJpeg() throws IOException {

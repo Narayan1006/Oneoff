@@ -154,6 +154,31 @@ paths:
       responses:
         '200': { description: Quota summary (used, limit, nextSlotOpensAt, activeHold) }
         '401': { description: Unauthorized }
+  /api/me/components:
+    get:
+      summary: List components owned by the current authenticated user
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: List of owned components (id, title, category, version, createdAt, downloadCount, licenseId) }
+        '401': { description: Unauthorized }
+  /api/me/components/{id}/download:
+    get:
+      summary: Stream personalized licensed source zip for an owned ACQUIRED component (generated once)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Streaming application/zip with Cache-Control no-store, X-Content-Type-Options nosniff, and sanitized Content-Disposition }
+        '401': { description: Unauthorized }
+        '404': { description: Component not found or not owned by caller }
+        '429': { description: Download rate limit exceeded (Retry-After) }
+  /api/admin/deliveries/lookup:
+    get:
+      summary: Admin leak traceability lookup by licenseId or sha256
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Matching delivery metadata (never internal file paths or archive contents) }
+        '400': { description: Missing licenseId or sha256 query parameter }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden (ADMIN only) }
 components:
   securitySchemes:
     bearerAuth:

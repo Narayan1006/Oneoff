@@ -3,6 +3,7 @@ package com.oneoff.security;
 import tools.jackson.databind.ObjectMapper;
 import com.oneoff.api.error.ErrorResponse;
 import com.oneoff.api.error.RequestIdFilter;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
@@ -80,6 +81,7 @@ public class SecurityConfig {
                     writeError(res, HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied."))
             )
             .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 .requestMatchers(
                     "/api/health",
                     "/actuator/health",

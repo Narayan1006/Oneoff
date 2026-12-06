@@ -56,6 +56,8 @@ public interface ComponentRepository extends JpaRepository<Component, UUID> {
         """)
     List<Component> findUnscheduledUpcoming();
 
+    List<Component> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
+
     long countByDropAt(Instant dropAt);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

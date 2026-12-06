@@ -51,5 +51,7 @@ public interface ClaimRepository extends JpaRepository<Claim, UUID> {
         """)
     List<Claim> findExpiredHolds(@Param("now") Instant now);
 
+    Optional<Claim> findByComponentIdAndState(UUID componentId, ClaimState state);
+
     List<Claim> findByUserIdOrderByCreatedAtDesc(UUID userId);
 }

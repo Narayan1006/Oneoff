@@ -41,10 +41,10 @@ flowchart LR
 ---
 
 ## Honesty Rule & Known Limitations
-- **Copying vs. Ownership**: OneOff **does not claim to prevent copying**. Screenshots of previews cannot be technically prevented. We enforce ownership records, a one-claim-only guarantee, strict access control on source code, watermarked low-resolution previews, and leak traceability (`LICENSE.txt`, header comments, SHA-256 hashes, and download audit logs).
+- **Copying vs. Ownership**: OneOff **does not claim to prevent copying**. Screenshots of previews cannot be technically prevented, and once an owner downloads a source zip, no technical control prevents them from sharing the files. We enforce ownership records, a one-claim-only guarantee, strict access control on source code (`404` for non-owners/non-owner admins/`HELD`-only users), watermarked low-resolution previews, and leak traceability (`LICENSE.txt`, header comments, SHA-256 hashes, download audit logs, and admin `/api/admin/deliveries/lookup`).
 - **Third-Party LLM Data Notice**: For the optional tweak assistant (`oneoff.ai.tweak.enabled`), the owner's component source code is sent to the configured third-party LLM provider.
 - **Single-Instance Limiter & Scheduler**: In v1, the in-memory rate limiter (on login, register, claim, download, and AI) and `@Scheduled` jobs run per-process and would be replaced by Redis + ShedLock in a multi-instance production deployment.
-- **Performance Metrics**: Claim p95 latency (`[ADD_METRIC] ms`) and load test results will be recorded after Milestone 6.
+- **Local Load-Test Caveat**: The k6 results in [docs/perf/REPORT.md](file:///c:/projects/Oneoff/Oneoff/docs/perf/REPORT.md) (recorded on 2026-12-06 on Docker Desktop `29.8.1`, `20 CPUs`, `7.61 GiB` RAM, `grafana/k6:2.4.0`, commit `4d808f3`) ran with k6 and the app/PostgreSQL sharing the same local machine; they demonstrate concurrency correctness and local latency (`14.23–14.88 ms` read p95, `140.54–337.24 ms` 100-VU burst p95), not production capacity claims.
 
 ---
 

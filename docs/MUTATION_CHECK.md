@@ -1,11 +1,11 @@
-# Mutation Sanity Check (`ClaimConcurrencyIT`)
+# Mutation Sanity Check (`ClaimConcurrencyIT` & `LockOrderVerificationTest`)
 
-Executed on a throwaway local branch (`mutation-check`, deleted after verification) against Testcontainers PostgreSQL (`pgvector/pgvector:pg16`).
+Executed on throwaway local branches (`mutation-check` and `mutation-lock-order`, both deleted after verification) against Testcontainers PostgreSQL (`pgvector/pgvector:pg16`) and Mockito `InOrder`.
 
-| Mutation | Expected Failing Test | Actual Result | Notes / Action Taken |
+| Mutation | Expected Failing Test | Actual Failing Test(s) | Outcome |
 | --- | --- | --- | --- |
-| **(a)** Remove `FOR UPDATE` on component row in `hold` | `hundredDifferentUsersHoldSameComponentAllowsExactlyOne` | **0 failures** (absorbed by `uq_claims_active_component`, logged `23505` warnings) | Added `CapturedOutput` assertion verifying **zero** `uq_claims_active_component` violations occur when `FOR UPDATE` is present. |
-| **(b)** Remove `users` row `FOR UPDATE` lock | `oneUserFiveParallelHoldsAllowsExactlyOne` | **CAUGHT (3 failures/errors)**: `oneUserFiveParallelHoldsAllowsExactlyOne` (5 vs 1), `rollingQuotaOfThreeEnforcedAcrossWindowAndClockAdvance` (5 vs 1), `parallelConfirmWithSameIdempotencyKeySucceedsOnceAndMismatchReturns422` | Verified. |
-| **(c)** Drop partial unique index `uq_claims_active_component` | `partialUniqueIndexRejectsDirectDuplicateActiveClaim` | **CAUGHT (1 failure)**: `partialUniqueIndexRejectsDirectDuplicateActiveClaim` | Verified. |
-| **(d)** Write `idempotency_keys` in a separate transaction | Failed-confirm retry test | **Gap identified** (no `MockPaymentGateway` failure-rollback test existed yet) | Added `failedConfirmRollsBackIdempotencyKeyAndAllowsRetryWithSameKey` to `ClaimConcurrencyIT`. |
-| **(e)** Reverse lock order in `cancel` (`claims -> components -> users`) | `mixedStressTestNeverDeadlocksOrLeaks500` | **0 failures** in 3s window (low probability of exact `cancel` vs `expiry` cycle in 3s) | Documented honestly; `cancel` kept strictly in `users -> components -> claims` order per `ADR-003`. |
+| **(a)** Remove `FOR UPDATE` on component row in `hold` | `ClaimConcurrencyIT.hundredDifferentUsersHoldSameComponentAllowsExactlyOne` | Absorbed by `uq_claims_active_component` (logged `23505` warnings); added `CapturedOutput` assertion so missing `FOR UPDATE` now fails `hundredDifferentUsersHoldSameComponentAllowsExactlyOne` | **Caught** (with `CapturedOutput` check) |
+| **(b)** Remove `users` row `FOR UPDATE` lock | `ClaimConcurrencyIT.oneUserFiveParallelHoldsAllowsExactlyOne` | `oneUserFiveParallelHoldsAllowsExactlyOne` (5 vs 1), `rollingQuotaOfThreeEnforcedAcrossWindowAndClockAdvance` (5 vs 1), `parallelConfirmWithSameIdempotencyKeySucceedsOnceAndMismatchReturns422` (`uq_idempotency_user_endpoint_key`) | **Caught (3 tests)** |
+| **(c)** Drop partial unique index `uq_claims_active_component` | `ClaimConcurrencyIT.partialUniqueIndexRejectsDirectDuplicateActiveClaim` | `ClaimConcurrencyIT.partialUniqueIndexRejectsDirectDuplicateActiveClaim` | **Caught (1 test)** |
+| **(d)** Write `idempotency_keys` without rollback on payment failure | `ClaimConcurrencyIT.failedConfirmRollsBackIdempotencyKeyAndAllowsRetryWithSameKey` | `ClaimConcurrencyIT.failedConfirmRollsBackIdempotencyKeyAndAllowsRetryWithSameKey` (`replayed()` expected `false` but was `true`) | **Caught (1 test)** |
+| **(e)** Reverse lock order in `cancel` (`claims -> components -> users`) | `LockOrderVerificationTest.cancelLocksUsersThenComponentsThenClaims` | `LockOrderVerificationTest.cancelLocksUsersThenComponentsThenClaims` (`VerificationInOrderFailure`) | **Caught (1 deterministic test)** |

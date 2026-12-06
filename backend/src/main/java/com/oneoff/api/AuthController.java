@@ -1,6 +1,7 @@
 package com.oneoff.api;
 
 import com.oneoff.security.AuthenticatedUser;
+import com.oneoff.security.ClientIpResolver;
 import com.oneoff.security.RateLimitService;
 import com.oneoff.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,11 +10,9 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Arrays;
 import java.util.OptionalLong;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -65,8 +64,33 @@ public class AuthController {
     private final long loginEmailWindowSeconds;
     private final int registerMaxRequests;
     private final long registerWindowSeconds;
-    private final Set<String> trustedProxies;
+    private final ClientIpResolver clientIpResolver;
 
+    public AuthController(
+        AuthService authService,
+        RateLimitService rateLimitService,
+        int loginMaxRequests,
+        long loginWindowSeconds,
+        int loginEmailMaxRequests,
+        long loginEmailWindowSeconds,
+        int registerMaxRequests,
+        long registerWindowSeconds,
+        String trustedProxiesCsv
+    ) {
+        this(
+            authService,
+            rateLimitService,
+            loginMaxRequests,
+            loginWindowSeconds,
+            loginEmailMaxRequests,
+            loginEmailWindowSeconds,
+            registerMaxRequests,
+            registerWindowSeconds,
+            new ClientIpResolver(trustedProxiesCsv)
+        );
+    }
+
+    @Autowired
     public AuthController(
         AuthService authService,
         RateLimitService rateLimitService,
@@ -76,7 +100,7 @@ public class AuthController {
         @Value("${oneoff.rate-limit.login-email.window-seconds:60}") long loginEmailWindowSeconds,
         @Value("${oneoff.rate-limit.register.max-requests:5}") int registerMaxRequests,
         @Value("${oneoff.rate-limit.register.window-seconds:60}") long registerWindowSeconds,
-        @Value("${oneoff.security.trusted-proxies:}") String trustedProxiesCsv
+        ClientIpResolver clientIpResolver
     ) {
         this.authService = authService;
         this.rateLimitService = rateLimitService;
@@ -86,10 +110,7 @@ public class AuthController {
         this.loginEmailWindowSeconds = loginEmailWindowSeconds;
         this.registerMaxRequests = registerMaxRequests;
         this.registerWindowSeconds = registerWindowSeconds;
-        this.trustedProxies = Arrays.stream(trustedProxiesCsv.split(","))
-            .map(String::trim)
-            .filter(s -> !s.isEmpty())
-            .collect(Collectors.toUnmodifiableSet());
+        this.clientIpResolver = clientIpResolver;
     }
 
     @PostMapping("/register")
@@ -138,13 +159,6 @@ public class AuthController {
     }
 
     String clientIp(HttpServletRequest request) {
-        String remoteAddr = request.getRemoteAddr();
-        if (trustedProxies.contains(remoteAddr)) {
-            String forwarded = request.getHeader("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                return forwarded.split(",")[0].trim();
-            }
-        }
-        return remoteAddr;
+        return clientIpResolver.resolve(request);
     }
 }

@@ -3,8 +3,11 @@ oneoff:
   loadtest:
     enabled: ${LOADTEST_ENABLED:false}
     user-count: 100
-    component-count: 25
+    component-count: 100
     user-password: ${LOADTEST_USER_PASSWORD:LoadTestPassword123!}
+  claims:
+    hold-ttl-seconds: 5
+    expiry-interval-ms: 1000
   rate-limit:
     max-keys: 100000
     login:

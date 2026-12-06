@@ -1,17 +1,22 @@
 package com.oneoff.api.error;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.oneoff.AbstractIntegrationTest;
+import com.oneoff.api.LoadTestController;
+import com.oneoff.config.LoadTestSeedConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,6 +26,9 @@ class ErrorFormatIT extends AbstractIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     @Test
     void healthEndpointReturns200WithRequestIdHeader() throws Exception {
@@ -39,5 +47,14 @@ class ErrorFormatIT extends AbstractIntegrationTest {
             .andExpect(jsonPath("$.requestId").isNotEmpty())
             .andExpect(jsonPath("$.timestamp").isNotEmpty())
             .andExpect(jsonPath("$.message").value(not(containsString("Exception"))));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void loadtestBeansAndEndpointsDoNotExistInDefaultProfile() throws Exception {
+        assertThat(applicationContext.getBeansOfType(LoadTestController.class)).isEmpty();
+        assertThat(applicationContext.getBeansOfType(LoadTestSeedConfig.class)).isEmpty();
+        mockMvc.perform(post("/api/loadtest/reset"))
+            .andExpect(status().isNotFound());
     }
 }
