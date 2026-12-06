@@ -465,6 +465,41 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
         assertThat(java.nio.file.Files.exists(privateRoot.resolve(origImgKey))).isTrue();
     }
 
+    @Test
+    void legacyDeliveryFileInPrivateRootIsStillServedAndNeverDeletedByCleanup(
+        @Autowired com.oneoff.service.DeliveryService deliveryService
+    ) throws Exception {
+        byte[] legacyBytes = defaultValidZip();
+        String legacyKey = storageService.savePrivateFile(legacyBytes, ".zip");
+        Component comp = createAcquiredComponent("Legacy Layout Card", owner, defaultValidZip());
+        Claim claim = claimRepository.findByComponentIdAndState(comp.getId(), ClaimState.CONFIRMED).orElseThrow();
+        Delivery legacyDelivery = deliveryRepository.save(new Delivery(
+            UUID.randomUUID(),
+            comp.getId(),
+            claim.getId(),
+            owner.getId(),
+            UUID.randomUUID(),
+            1,
+            legacyKey,
+            sha256Hex(legacyBytes),
+            Instant.now().minusSeconds(7200)
+        ));
+
+        java.nio.file.Path legacyPath = storageService.resolveDeliverySafe(legacyDelivery.getFilePath());
+        java.nio.file.Files.setLastModifiedTime(
+            legacyPath,
+            java.nio.file.attribute.FileTime.from(Instant.now().minusSeconds(7200))
+        );
+
+        deliveryService.cleanupOrphanDeliveryFiles(3600);
+        assertThat(java.nio.file.Files.exists(legacyPath)).isTrue();
+
+        MvcResult res = performDownload(get("/api/me/components/" + comp.getId() + "/download")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken));
+        assertThat(res.getResponse().getStatus()).isEqualTo(200);
+        assertThat(res.getResponse().getContentAsByteArray()).isEqualTo(legacyBytes);
+    }
+
     private void runParallelDownloadRace(int threads) throws Exception {
         Component comp = createAcquiredComponent("Race Card " + threads, owner, defaultValidZip());
         CountDownLatch ready = new CountDownLatch(threads);

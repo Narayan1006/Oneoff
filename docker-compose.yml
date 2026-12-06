@@ -34,6 +34,7 @@ services:
       WATERMARK_OPACITY: ${WATERMARK_OPACITY:-0.35}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       LOADTEST_ENABLED: ${LOADTEST_ENABLED:-false}
+      E2E_ENABLED: ${E2E_ENABLED:-false}
     ports:
       - "8080:8080"
     volumes:
@@ -42,7 +43,7 @@ services:
   frontend:
     build:
       context: ./frontend
-    profiles: ["web", "dev"]
+    profiles: ["web", "dev", "e2e"]
     depends_on:
       backend:
         condition: service_started

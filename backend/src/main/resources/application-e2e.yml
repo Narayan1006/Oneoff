@@ -1,0 +1,7 @@
+# E2E profile: normal rate limits & security, 60s hold TTL, realistic demo seed.
+# Refuses to start unless E2E_ENABLED=true.
+oneoff:
+  e2e:
+    enabled: ${E2E_ENABLED:false}
+  claims:
+    hold-ttl-seconds: 60

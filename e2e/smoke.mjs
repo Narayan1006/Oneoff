@@ -19,6 +19,13 @@ async function checkSecurityHeaders(url) {
   assert.ok(res.headers.get('referrer-policy'), `Missing Referrer-Policy on ${url}`);
 }
 
+async function runAxe(page, label) {
+  const result = await new AxeBuilder({ page }).analyze();
+  const serious = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.equal(serious.length, 0, `Serious/critical axe violations on ${label}: ${JSON.stringify(serious)}`);
+  console.log(`Axe ${label}: total=${result.violations.length}, seriousOrCritical=0`);
+}
+
 const browser = await chromium.launch();
 try {
   const contextA = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -31,7 +38,7 @@ try {
   });
   pageA.on('pageerror', (err) => pageErrors.push(String(err)));
 
-  // 1. Check security headers on / and on a built JS asset
+  // 1. Check security headers on / and built JS asset
   await checkSecurityHeaders(`${BASE_URL}/`);
   const html = await (await fetch(`${BASE_URL}/`)).text();
   const assetMatch = html.match(/\/assets\/[^"]+\.js/);
@@ -39,36 +46,36 @@ try {
   await checkSecurityHeaders(`${BASE_URL}${assetMatch[0]}`);
   console.log(`Security headers verified on / and ${assetMatch[0]}`);
 
-  // 2. Open feed at 1280px, run axe, save screenshot
+  // 2. Open feed at 1280px (realistic e2e demo data), run axe, save screenshot
   await pageA.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
   await pageA.getByRole('heading', { name: 'Component Drops' }).waitFor();
   await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'feed-1280.png'), fullPage: false });
-
-  const axeFeed = await new AxeBuilder({ page: pageA }).analyze();
-  const seriousFeed = axeFeed.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  assert.equal(seriousFeed.length, 0, `Serious/critical axe violations on /: ${JSON.stringify(seriousFeed)}`);
-  console.log(`Axe / violations: total=${axeFeed.violations.length}, seriousOrCritical=0`);
+  await runAxe(pageA, '/');
 
   // 3. Open feed at 390px and save screenshot
   await pageA.setViewportSize({ width: 390, height: 844 });
   await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'feed-390.png'), fullPage: false });
   await pageA.setViewportSize({ width: 1280, height: 800 });
 
-  // 4. Navigate to first component page and run axe
+  // 4. Component detail page + axe
   const firstCardLink = pageA.locator('article a').first();
   const compHref = await firstCardLink.getAttribute('href');
   assert.ok(compHref, 'Expected component card href');
   await firstCardLink.click();
   await pageA.waitForURL(/\/components\/.+/);
   await pageA.getByRole('button', { name: /Hold component/i }).waitFor();
+  await runAxe(pageA, '/components/:id');
 
-  const axeDetail = await new AxeBuilder({ page: pageA }).analyze();
-  const seriousDetail = axeDetail.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  assert.equal(seriousDetail.length, 0, `Serious/critical axe violations on detail: ${JSON.stringify(seriousDetail)}`);
-  console.log(`Axe detail violations: total=${axeDetail.violations.length}, seriousOrCritical=0`);
+  // 5. Login & Register pages + axe
+  await pageA.getByRole('link', { name: 'Sign in' }).click();
+  await pageA.waitForURL(`${BASE_URL}/login`);
+  await runAxe(pageA, '/login');
 
-  // 5. Register User A and User B via UI, both open the same component page while it is AVAILABLE
-  await pageA.getByRole('link', { name: 'Register' }).click();
+  await pageA.getByRole('link', { name: 'Create an account' }).click();
+  await pageA.waitForURL(`${BASE_URL}/register`);
+  await runAxe(pageA, '/register');
+
+  // 6. Register User A & User B via UI and open same AVAILABLE component (60s hold TTL in e2e profile)
   await pageA.getByLabel(/Email/i).fill(`alice_${Date.now()}@example.com`);
   await pageA.getByLabel(/Handle/i).fill(`alice_${String(Date.now()).slice(-6)}`);
   await pageA.getByLabel(/Password/i).fill('StrongPassword123!');
@@ -88,18 +95,29 @@ try {
   await pageB.locator(`a[href="${compHref}"]`).first().click();
   await pageB.waitForURL(/\/components\/.+/);
 
-  // 6. User A places hold; User B immediately tries to hold the same component -> COMPONENT_UNAVAILABLE
+  // 7. User A places hold -> ActiveHoldBanner appears -> run axe with banner visible
   await pageA.getByRole('button', { name: /Hold component/i }).click();
   await pageA.getByText(/Active hold/i).waitFor();
-  console.log('User A placed hold and sees Active hold banner');
+  await runAxe(pageA, '/components/:id (with ActiveHoldBanner)');
 
+  // 8. User B tries to hold same component -> COMPONENT_UNAVAILABLE
   await pageB.getByRole('button', { name: /Hold component/i }).click();
   await pageB.getByText(/No longer available/i).waitFor();
-  console.log('User B received COMPONENT_UNAVAILABLE ("No longer available") in UI');
+
+  // 9. Authenticated /me/claims and /me/components + axe
+  await pageA.getByRole('link', { name: 'My Claims' }).click();
+  await pageA.waitForURL(`${BASE_URL}/me/claims`);
+  await pageA.getByRole('heading', { name: 'My Claims' }).waitFor();
+  await runAxe(pageA, '/me/claims');
+
+  await pageA.getByRole('link', { name: 'My Components' }).click();
+  await pageA.waitForURL(`${BASE_URL}/me/components`);
+  await pageA.getByRole('heading', { name: 'My Components' }).waitFor();
+  await runAxe(pageA, '/me/components');
 
   assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
   assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
-  console.log('Playwright E2E + axe + CSP smoke test PASSED');
+  console.log('Playwright E2E + extended axe + CSP smoke test PASSED');
 } finally {
   await browser.close();
 }

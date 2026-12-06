@@ -65,3 +65,36 @@ export function formatCountdown(
 
   return { remainingMs, label, isExpired: false };
 }
+
+const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
+
+/**
+ * Converts a datetime-local string ("YYYY-MM-DDTHH:mm") explicitly defined in
+ * IST (Asia/Kolkata, fixed UTC+05:30) into an ISO-8601 UTC string.
+ */
+export function istInputToUtcIso(datetimeLocal: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(datetimeLocal.trim());
+  if (!match) return null;
+  const [, y, m, d, hh, mm] = match;
+  const utcMs = Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm)) - IST_OFFSET_MS;
+  return new Date(utcMs).toISOString();
+}
+
+export function utcIsoToIstInput(iso: string | null): string {
+  if (!iso) return '';
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return '';
+  const ist = new Date(ms + IST_OFFSET_MS);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())}T${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`;
+}
+
+export function formatIstAndLocal(iso: string | null): { ist: string; local: string } {
+  if (!iso) return { ist: 'Unscheduled', local: 'Unscheduled' };
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { ist: 'Unscheduled', local: 'Unscheduled' };
+  return {
+    ist: date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST',
+    local: date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+  };
+}

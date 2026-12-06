@@ -1,0 +1,48 @@
+name: E2E Smoke
+
+on:
+  workflow_dispatch:
+
+jobs:
+  e2e-playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start compose e2e stack
+        env:
+          POSTGRES_PASSWORD: e2e-ci-db-password
+          JWT_SECRET: e2e-ci-jwt-secret-key-at-least-32-chars
+          ADMIN_PASSWORD: StrongCiAdminPassword123!
+          SPRING_PROFILES_ACTIVE: e2e
+          E2E_ENABLED: 'true'
+        run: |
+          docker compose --profile e2e up --build -d
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/api/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Backend did not become healthy in time"
+          exit 1
+
+      - name: Run Playwright E2E and axe checks in Docker
+        run: |
+          docker run --rm --network oneoff_default \
+            -v "${{ github.workspace }}:/work" \
+            -w /work/e2e \
+            mcr.microsoft.com/playwright:v1.51.1-noble \
+            sh -c "npm ci --no-audit --no-fund && node smoke.mjs"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: docs/screenshots/
+
+      - name: Tear down compose stack
+        if: always()
+        run: docker compose --profile e2e down -v

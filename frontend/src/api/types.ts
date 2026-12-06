@@ -96,6 +96,14 @@ export interface OwnedComponentSummary {
   licenseId: string | null;
 }
 
+export interface UploadMetadataRequest {
+  title: string;
+  description: string;
+  tags: string[];
+  category: ComponentCategory;
+  dropAt: string | null;
+}
+
 export interface ApiErrorBody {
   code: string;
   message: string;

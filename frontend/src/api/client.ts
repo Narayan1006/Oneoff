@@ -14,6 +14,7 @@ import type {
   RegisterRequest,
   RegisterResponse,
   TokenResponse,
+  UploadMetadataRequest,
 } from './types';
 
 export class ApiError extends Error {
@@ -363,6 +364,42 @@ export class ApiClient {
     );
     const blob = await res.blob();
     return { filename, blob };
+  }
+
+  uploadComponent(
+    metadata: UploadMetadataRequest,
+    zipFile: File,
+    imageFile: File,
+    signal?: AbortSignal,
+  ): Promise<ComponentSummary> {
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+    form.append('zip', zipFile);
+    form.append('image', imageFile);
+    return this.request<ComponentSummary>('/api/admin/components', {
+      method: 'POST',
+      body: form,
+      signal,
+    });
+  }
+
+  getAdminSchedule(signal?: AbortSignal): Promise<ComponentSummary[]> {
+    return this.request<ComponentSummary[]>('/api/admin/schedule', { signal });
+  }
+
+  scheduleComponent(id: string, dropAtIso: string, signal?: AbortSignal): Promise<ComponentSummary> {
+    return this.request<ComponentSummary>(`/api/admin/components/${encodeURIComponent(id)}/schedule`, {
+      method: 'PUT',
+      body: JSON.stringify({ dropAt: dropAtIso }),
+      signal,
+    });
+  }
+
+  autoAssignSchedule(signal?: AbortSignal): Promise<ComponentSummary[]> {
+    return this.request<ComponentSummary[]>('/api/admin/schedule/auto-assign', {
+      method: 'POST',
+      signal,
+    });
   }
 }
 

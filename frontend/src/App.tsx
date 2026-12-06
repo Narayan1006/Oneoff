@@ -2,7 +2,11 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/authContext';
 import { ActiveHoldBanner } from './components/ActiveHoldBanner';
+import { AdminRoute } from './components/AdminRoute';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { AdminGalleryPage } from './pages/AdminGalleryPage';
+import { AdminSchedulePage } from './pages/AdminSchedulePage';
+import { AdminUploadPage } from './pages/AdminUploadPage';
 import { ComponentDetailPage } from './pages/ComponentDetailPage';
 import { DropFeedPage } from './pages/DropFeedPage';
 import { LoginPage } from './pages/LoginPage';
@@ -36,6 +40,14 @@ function TopBar() {
               >
                 My Components
               </Link>
+              {user.role === 'ADMIN' && (
+                <Link
+                  to="/admin"
+                  className="text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  Admin
+                </Link>
+              )}
               <span className="font-mono text-ink-muted">@{user.handle}</span>
               <button
                 type="button"
@@ -98,6 +110,30 @@ export function AppRoutes() {
               <ProtectedRoute>
                 <MyComponentsPage />
               </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminGalleryPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/upload"
+            element={
+              <AdminRoute>
+                <AdminUploadPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/admin/schedule"
+            element={
+              <AdminRoute>
+                <AdminSchedulePage />
+              </AdminRoute>
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />

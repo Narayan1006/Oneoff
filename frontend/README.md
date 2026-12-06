@@ -20,10 +20,10 @@ docker compose --profile web up --build -d
 ```
 
 ## Running Playwright E2E + Axe Accessibility Smoke Test (Docker)
-With `docker compose --profile web` running (with `SPRING_PROFILES_ACTIVE=loadtest` and `LOADTEST_ENABLED=true` so synthetic components exist):
+With `docker compose --profile e2e` running (`SPRING_PROFILES_ACTIVE=e2e`, `E2E_ENABLED=true`, normal rate limits, 60s hold TTL, 12 seeded demo components):
 
 ```powershell
-docker run --rm --network oneoff_default -v "${PWD}:/work" -v oneoff_e2e_node_modules:/work/e2e/node_modules -w /work/e2e mcr.microsoft.com/playwright:v1.51.1-noble sh -c "npm install --no-audit --no-fund && node smoke.mjs"
+docker run --rm --network oneoff_default -v "${PWD}:/work" -v oneoff_e2e_node_modules:/work/e2e/node_modules -w /work/e2e mcr.microsoft.com/playwright:v1.51.1-noble sh -c "npm ci --no-audit --no-fund && node smoke.mjs"
 ```
 
 ## In-Memory Token Tradeoff & `HttpOnly` Cookie Upgrade Path
