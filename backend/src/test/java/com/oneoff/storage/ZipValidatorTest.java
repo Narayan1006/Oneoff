@@ -89,6 +89,44 @@ class ZipValidatorTest {
     }
 
     @Test
+    void rejectsDeclaredSmallButActuallyLargeEntry() throws Exception {
+        byte[] payload = new byte[120 * 1024];
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(baos)) {
+            ZipEntry entry = new ZipEntry("SpoofedSize.jsx");
+            entry.setSize(10); // Declared tiny in header
+            zos.putNextEntry(entry);
+            zos.write(payload);
+            zos.closeEntry();
+        }
+        byte[] spoofed = baos.toByteArray();
+
+        assertThatThrownBy(() -> validator.validate(new ByteArrayInputStream(spoofed)))
+            .isInstanceOf(InvalidUploadException.class)
+            .hasMessageContaining("uncompressed size");
+    }
+
+    @Test
+    void rejectsEncryptedZipEntry() {
+        // Minimal local file header with general-purpose bit 0 (encrypted) set (0x01 0x00)
+        byte[] encryptedHeader = new byte[] {
+            0x50, 0x4B, 0x03, 0x04, // signature
+            0x14, 0x00,             // version
+            0x01, 0x00,             // flags: bit 0 = encrypted
+            0x08, 0x00,             // deflate
+            0x00, 0x00, 0x00, 0x00, // mod time/date
+            0x00, 0x00, 0x00, 0x00, // crc
+            0x00, 0x00, 0x00, 0x00, // comp size
+            0x00, 0x00, 0x00, 0x00, // uncomp size
+            0x07, 0x00, 0x00, 0x00, // name len 7, extra len 0
+            'A', '.', 'j', 's', 'x', 0x00, 0x00
+        };
+
+        assertThatThrownBy(() -> validator.validate(new ByteArrayInputStream(encryptedHeader)))
+            .isInstanceOf(InvalidUploadException.class);
+    }
+
+    @Test
     void rejectsTooManyEntriesAndMissingJsx() throws Exception {
         ZipEntrySpec[] many = new ZipEntrySpec[11];
         for (int i = 0; i < 11; i++) {

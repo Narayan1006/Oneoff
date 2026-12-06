@@ -109,21 +109,40 @@ class ComponentUploadAndPreviewIT extends AbstractIntegrationTest {
         assertThat(Files.exists(storageService.getPublicPreviewRoot().resolve(saved.getPreviewPath()))).isTrue();
         assertThat(saved.getSourceSha256()).hasSize(64);
 
-        // Public GET /api/components/{id} never exposes private paths
+        // Public GET /api/components/{id} never exposes private paths or sha256
         MvcResult getRes = mockMvc.perform(get("/api/components/" + componentId))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.previewUrl").value("/api/components/" + componentId + "/preview"))
             .andReturn();
         assertThat(getRes.getResponse().getContentAsString())
             .doesNotContain(saved.getSourceZipPath())
-            .doesNotContain(saved.getOriginalImagePath());
+            .doesNotContain(saved.getOriginalImagePath())
+            .doesNotContain(saved.getPreviewPath())
+            .doesNotContain(saved.getSourceSha256())
+            .doesNotContain("sourcePath");
+
+        // Public GET /api/components?size=200 clamps page size <= 50 and omits private fields
+        MvcResult listRes = mockMvc.perform(get("/api/components?size=200"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.size").value(50))
+            .andReturn();
+        assertThat(listRes.getResponse().getContentAsString())
+            .doesNotContain(saved.getSourceZipPath())
+            .doesNotContain(saved.getOriginalImagePath())
+            .doesNotContain(saved.getPreviewPath())
+            .doesNotContain(saved.getSourceSha256());
 
         // Public GET /api/components/{id}/preview returns JPEG watermarked preview, NOT original PNG
-        byte[] previewBytes = mockMvc.perform(get("/api/components/" + componentId + "/preview"))
+        // Query params like ?path=../private/secret.zip are ignored and never read from privateRoot
+        byte[] previewBytes = mockMvc.perform(get("/api/components/" + componentId + "/preview?path=../private/secret.zip"))
             .andExpect(status().isOk())
             .andExpect(content().contentType(MediaType.IMAGE_JPEG))
             .andReturn().getResponse().getContentAsByteArray();
         assertThat(previewBytes).isNotEqualTo(pngBytes);
+
+        // No private endpoint exists
+        mockMvc.perform(get("/api/private/" + saved.getSourceZipPath()))
+            .andExpect(status().isUnauthorized());
 
         // Path traversal on StorageService is blocked
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
@@ -135,7 +154,7 @@ class ComponentUploadAndPreviewIT extends AbstractIntegrationTest {
         String email = "m3_" + UUID.randomUUID() + "@example.com";
         String username = "m3_" + UUID.randomUUID().toString().substring(0, 8);
         mockMvc.perform(post("/api/auth/register")
-                .header("X-Forwarded-For", ip)
+                .with(req -> { req.setRemoteAddr(ip); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"username\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(email, username)))
             .andExpect(status().isCreated());
@@ -144,7 +163,7 @@ class ComponentUploadAndPreviewIT extends AbstractIntegrationTest {
 
     private String login(String email, String password, String ip) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/auth/login")
-                .header("X-Forwarded-For", ip)
+                .with(req -> { req.setRemoteAddr(ip); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password)))
             .andExpect(status().isOk())

@@ -12,6 +12,7 @@ Issue **short-lived JWT access tokens (15 minutes)** with an explicit `type: "AC
 
 ## Consequences
 - **Positive**: Stateless access-token verification on normal API calls, strict `type` separation, `HS256` signature verification (`Jwts.parser().verifyWith(SecretKey)` rejects `alg: none` and algorithm switching), `SELECT ... FOR UPDATE` on refresh token rows so parallel refresh calls serialize cleanly, immediate refresh revocation on logout, and Argon2id (`19 MiB, 2 iterations, 1 parallelism`) matching OWASP's minimum baseline.
+- **Rate Limiting Tradeoff**: Login applies both a per-IP limit (honoring `X-Forwarded-For` **only** when `remoteAddr` is in `TRUSTED_PROXIES`) and a short sliding-window per-email throttle (`5 req / 60s`, returning `429` + `Retry-After`) instead of permanent account lockout, preventing an attacker from permanently locking out a victim while still slowing credential stuffing.
 - **Negative / Known Tradeoff**: Refresh and logout require a PostgreSQL lookup/update; **logout revokes refresh tokens immediately, but an already-issued access token remains valid until it expires (up to 15 minutes)**.
 
 ## Interview Defense

@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.CacheControl;
@@ -55,7 +56,9 @@ public class ComponentController {
 
     @GetMapping
     public Page<ComponentPublicResponse> list(@PageableDefault(size = 20) Pageable pageable) {
-        return componentService.listComponents(pageable).map(ComponentPublicResponse::from);
+        int clampedSize = Math.min(pageable.getPageSize(), 50);
+        Pageable bounded = PageRequest.of(pageable.getPageNumber(), clampedSize, pageable.getSort());
+        return componentService.listComponents(bounded).map(ComponentPublicResponse::from);
     }
 
     @GetMapping("/{id}")

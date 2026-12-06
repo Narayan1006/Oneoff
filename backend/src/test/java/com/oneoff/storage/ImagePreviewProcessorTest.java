@@ -36,6 +36,43 @@ class ImagePreviewProcessorTest {
     }
 
     @Test
+    void rejectsGifAndWebpImages() {
+        byte[] gif = "GIF89a\u0001\u0000\u0001\u0000\u0000\u0000\u0000;".getBytes(StandardCharsets.ISO_8859_1);
+        assertThatThrownBy(() -> processor.process(new ByteArrayInputStream(gif)))
+            .isInstanceOf(InvalidUploadException.class)
+            .hasMessageContaining("magic bytes");
+
+        byte[] webp = "RIFF\u0010\u0000\u0000\u0000WEBPVP8 ".getBytes(StandardCharsets.ISO_8859_1);
+        assertThatThrownBy(() -> processor.process(new ByteArrayInputStream(webp)))
+            .isInstanceOf(InvalidUploadException.class)
+            .hasMessageContaining("magic bytes");
+    }
+
+    @Test
+    void stripsExifMetadataFromJpeg() throws Exception {
+        BufferedImage img = new BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream rawJpeg = new ByteArrayOutputStream();
+        ImageIO.write(img, "jpeg", rawJpeg);
+        byte[] orig = rawJpeg.toByteArray();
+
+        // Inject a JPEG COM/APP1-like metadata segment ("SecretCameraSerial123") right after SOI (FF D8)
+        byte[] markerPayload = "SecretCameraSerial123".getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream withMeta = new ByteArrayOutputStream();
+        withMeta.write(orig, 0, 2); // FF D8
+        withMeta.write(0xFF);
+        withMeta.write(0xFE); // COM marker
+        int len = markerPayload.length + 2;
+        withMeta.write((len >> 8) & 0xFF);
+        withMeta.write(len & 0xFF);
+        withMeta.write(markerPayload);
+        withMeta.write(orig, 2, orig.length - 2);
+
+        ProcessedImage processed = processor.process(new ByteArrayInputStream(withMeta.toByteArray()));
+        String outputAscii = new String(processed.previewJpegBytes(), StandardCharsets.ISO_8859_1);
+        assertThat(outputAscii).doesNotContain("SecretCameraSerial123");
+    }
+
+    @Test
     void rejectsOversizedPixelDimensionsBeforeFullDecode() throws Exception {
         byte[] hugePng = createSolidPng(2500, 100);
         assertThatThrownBy(() -> processor.process(new ByteArrayInputStream(hugePng)))
