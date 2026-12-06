@@ -6,7 +6,11 @@ Multiple users can click "Claim" on the same `AVAILABLE` component at the exact 
 ## Decision
 Use **pessimistic row-level locking (`SELECT ... FOR UPDATE`)** in PostgreSQL combined with a **partial unique index** (`UNIQUE (component_id) WHERE state IN ('HELD', 'CONFIRMED')`).
 
-**Mandatory Lock-Order Rule**: Every mutating claim transaction—**`claim`**, **`confirm`**, **`cancel`**, and the **expiry job**—must acquire row locks in strict global order: **`users` row first, then `components` row**. Any violation of this order is a bug, verified by a concurrent mixed-operation stress test (`ClaimConcurrencyIT.concurrentClaimConfirmCancelAndExpiryNeverDeadlock`).
+**Mandatory Lock-Order Rule**: Every mutating claim transaction—**`hold`**, **`confirm`**, **`cancel`**—must acquire row locks in strict global order: **`users` row -> `components` row -> `claims` rows (`FOR UPDATE`)**, with `SET LOCAL lock_timeout` per transaction (mapping lock timeouts/deadlocks to `503`/`409`).
+
+**Expiry Job Rule**: The scheduled expiry job must NOT run a single bulk `UPDATE` on `claims`, because a bulk `UPDATE` acquires row locks in arbitrary scan order (`claims` before `components`) and can deadlock with `hold`/`confirm`/`cancel`. Instead, it processes expired `HELD` claims one component at a time in separate `REQUIRES_NEW` transactions, locking `components` first, then `claims`, and re-checking expiry under lock.
+
+**External PaymentGateway Tradeoff**: Calling `PaymentGateway` inside `confirm` while holding DB row locks risks holding locks across network I/O. In v1 `MockPaymentGateway` is in-memory and instant; a real payment integration would pre-authorize a payment intent before acquiring row locks or use an outbox/saga pattern.
 
 ## Alternatives
 1. **Optimistic Locking (`@Version`)** — under high contention (e.g., 100 parallel claims on a hot drop), 99 threads fail with `OptimisticLockException` after doing wasted work and require retry logic.

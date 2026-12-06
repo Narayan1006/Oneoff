@@ -28,7 +28,7 @@ flowchart LR
 
 | Table | Key Columns (PK / FK / Unique / Indexes) | Purpose |
 | --- | --- | --- |
-| **users** | `id` (PK, UUID), `email` (UNIQUE), `username` (UNIQUE), `password_hash`, `role` (`MEMBER`/`ADMIN`), `created_at` | User accounts; row locked during claims for quota atomicity. |
+| **users** | `id` (PK, UUID), `email` (UNIQUE), `username` (UNIQUE), `handle` (UNIQUE case-insensitive, 3–20 chars), `password_hash`, `role` (`MEMBER`/`ADMIN`), `created_at` | User accounts; row locked during claims for quota atomicity. |
 | **components** | `id` (PK, UUID), `title`, `description`, `tags` (TEXT[]), `category`, `status` (`UPCOMING`/`AVAILABLE`/`HELD`/`ACQUIRED`), `drop_at`, `owner_id` (FK -> `users.id`, nullable), `embedding` (`vector(1536)`), `preview_path`, `original_image_path`, `source_zip_path`, `created_at`. Index: `(status, drop_at)`, HNSW/IVFFlat on `embedding`. | Component metadata, public preview refs, private storage paths, and metadata-only embedding. |
 | **claims** | `id` (PK, UUID), `component_id` (FK -> `components.id`), `user_id` (FK -> `users.id`), `state` (`HELD`/`CONFIRMED`/`EXPIRED`/`CANCELLED`), `expires_at`, `created_at`, `updated_at`. **Partial Unique Index**: `UNIQUE (component_id) WHERE state IN ('HELD', 'CONFIRMED')`. Index: `(user_id, state, created_at)`. | Enforces one active/terminal claim per component at DB level. |
 | **deliveries** | `id` (PK, UUID), `component_id` (FK, UNIQUE), `claim_id` (FK, UNIQUE), `owner_id` (FK), `license_id` (UUID, UNIQUE), `current_version` (INT), `created_at` | Permanent ownership and license record created on confirm. |
@@ -70,10 +70,11 @@ stateDiagram-v2
 | `GET /api/components/search` | Visitor | `?q=...` -> Semantic search results + similarity | 400, 429 |
 | `GET /api/components/{id}` | Visitor | Public details (`ownerUsername` if `ACQUIRED`) | 404 |
 | `GET /api/components/{id}/preview` | Visitor | Streams watermarked preview image (PNG/JPG) | 404 |
-| `POST /api/components/{id}/claim` | Member | Creates 10m `HELD` claim -> Claim DTO | 401, 409, 429 |
-| `POST /api/claims/{id}/confirm` | Member | Header `Idempotency-Key` -> `CONFIRMED` + Delivery | 401, 403, 409, 422 |
-| `POST /api/claims/{id}/cancel` | Member | Cancels own `HELD` claim -> 200 | 401, 403, 409 |
-| `GET /api/me/claims` | Member | Quota summary (`X of 3 used`, `nextSlotOpensAt`) + claims | 401 |
+| `POST /api/components/{id}/holds` | Member | Creates 10m `HELD` claim -> Claim DTO | 401, 404, 409, 429, 503 |
+| `POST /api/claims/{id}/confirm` | Member | Header `Idempotency-Key` -> `CONFIRMED` + `Idempotent-Replay` | 401, 404, 409, 422, 429, 503 |
+| `DELETE /api/claims/{id}` | Member | Cancels own `HELD` claim -> 200 | 401, 404, 409, 503 |
+| `GET /api/me/claims` | Member | Current user's claims | 401 |
+| `GET /api/me/quota` | Member | `used`, `limit`, `nextSlotOpensAt`, `activeHold` | 401 |
 | `GET /api/components/{id}/download` | Owner | Streams licensed zip (optional `?version=`) | 401, 403, 404, 429 |
 | `POST /api/components/{id}/tweak` | Owner | Instruction -> New `component_versions` zip | 401, 403, 409, 429 |
 | `POST /api/admin/components` | Admin | Multipart upload (zip + PNG/JPG image) | 400, 401, 403 |
@@ -81,7 +82,7 @@ stateDiagram-v2
 | `GET /api/admin/usage` | Admin | Quota & AI usage stats | 401, 403 |
 
 ### 3.5 Claim Transaction, Lock Order & Lazy Expiry
-All mutating claim flows (**claim**, **confirm**, **cancel**, and **expiry job**) acquire row locks in strict global order: **`users` row first (`SELECT ... FOR UPDATE`), then `components` row (`SELECT ... FOR UPDATE`)**.
+All mutating claim flows (**hold**, **confirm**, **cancel**) acquire row locks in strict global order: **`users` row -> `components` row -> `claims` rows (`FOR UPDATE`)**, with `SET LOCAL lock_timeout` per transaction. The **expiry job** processes one expired `HELD` claim per component in its own `REQUIRES_NEW` transaction locking **`components` -> `claims`**.
 
 **Claim Transaction Steps:**
 1. Begin `@Transactional`.

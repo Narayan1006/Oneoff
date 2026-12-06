@@ -70,7 +70,7 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         String email = "reg_" + UUID.randomUUID() + "@example.com";
         String username = "user_" + UUID.randomUUID().toString().substring(0, 8);
         String payload = """
-            {"email":"%s","username":"%s","password":"StrongPassword123!","role":"ADMIN"}
+            {"email":"%s","handle":"%s","password":"StrongPassword123!","role":"ADMIN"}
             """.formatted(email, username);
 
         MvcResult res = mockMvc.perform(post("/api/auth/register")
@@ -128,7 +128,7 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.username").value(username))
+            .andExpect(jsonPath("$.handle").value(username))
             .andExpect(jsonPath("$.role").value("MEMBER"));
 
         assertThat(output.getAll()).doesNotContain(password);
@@ -312,14 +312,14 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
                     .with(remoteAddr(regIp))
                     .header("X-Forwarded-For", "192.0.2." + i)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"email\":\"rl%d@example.com\",\"username\":\"rluser%d\",\"password\":\"StrongPassword123!\"}".formatted(i, i)))
+                    .content("{\"email\":\"rl%d@example.com\",\"handle\":\"rluser%d\",\"password\":\"StrongPassword123!\"}".formatted(i, i)))
                 .andExpect(status().isCreated());
         }
         mockMvc.perform(post("/api/auth/register")
                 .with(remoteAddr(regIp))
                 .header("X-Forwarded-For", "192.0.2.99")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"rl99@example.com\",\"username\":\"rluser99\",\"password\":\"StrongPassword123!\"}"))
+                .content("{\"email\":\"rl99@example.com\",\"handle\":\"rluser99\",\"password\":\"StrongPassword123!\"}"))
             .andExpect(status().isTooManyRequests())
             .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
             .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
@@ -369,7 +369,7 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/auth/register")
                 .with(remoteAddr(ip))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"username\":\"%s\",\"password\":\"%s\"}".formatted(email, username, password)))
+                .content("{\"email\":\"%s\",\"handle\":\"%s\",\"password\":\"%s\"}".formatted(email, username, password)))
             .andExpect(status().isCreated());
     }
 

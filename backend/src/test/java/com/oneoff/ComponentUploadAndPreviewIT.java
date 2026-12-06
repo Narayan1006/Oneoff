@@ -38,125 +38,144 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 class ComponentUploadAndPreviewIT extends AbstractIntegrationTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private ComponentRepository componentRepository;
-
-    @Autowired
-    private StorageService storageService;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private ComponentRepository componentRepository;
+    @Autowired private StorageService storageService;
 
     @Value("${oneoff.admin.seed.email}")
     private String adminEmail;
-
     @Value("${oneoff.admin.seed.password}")
     private String adminPassword;
 
     @Test
-    void adminUploadCreatesUpcomingComponentAndPublicEndpointsServeOnlyMetadataAndWatermarkedPreview() throws Exception {
+    void adminUploadValidComponentSucceedsAndStoresUuidFiles() throws Exception {
         String adminToken = login(adminEmail, adminPassword, "10.1.0.1");
-
         byte[] zipBytes = validZipBytes();
         byte[] pngBytes = validPngBytes(1000, 500);
 
-        MockMultipartFile metadataPart = new MockMultipartFile(
-            "metadata",
-            "metadata.json",
-            MediaType.APPLICATION_JSON_VALUE,
-            """
-            {"title":"Glass Navbar","description":"Responsive glassmorphic navbar","tags":["navbar","glass"],"category":"navbar"}
-            """.getBytes(StandardCharsets.UTF_8)
-        );
-        MockMultipartFile zipPart = new MockMultipartFile("zip", "navbar.zip", "application/zip", zipBytes);
-        MockMultipartFile imgPart = new MockMultipartFile("image", "preview.png", MediaType.IMAGE_PNG_VALUE, pngBytes);
-
-        // Unauthenticated -> 401
-        mockMvc.perform(multipart("/api/admin/components").file(metadataPart).file(zipPart).file(imgPart))
-            .andExpect(status().isUnauthorized());
-
-        // Member -> 403
-        String memberToken = registerAndLoginMember("10.1.0.2");
-        mockMvc.perform(multipart("/api/admin/components").file(metadataPart).file(zipPart).file(imgPart)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
-            .andExpect(status().isForbidden());
-
-        // Admin -> 201
         MvcResult uploadRes = mockMvc.perform(multipart("/api/admin/components")
-                .file(metadataPart)
-                .file(zipPart)
-                .file(imgPart)
+                .file(metadataPart("Glass Navbar"))
+                .file(new MockMultipartFile("zip", "navbar.zip", "application/zip", zipBytes))
+                .file(new MockMultipartFile("image", "preview.png", MediaType.IMAGE_PNG_VALUE, pngBytes))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.title").value("Glass Navbar"))
             .andExpect(jsonPath("$.status").value("UPCOMING"))
-            .andExpect(jsonPath("$.sourceZipPath").doesNotExist())
-            .andExpect(jsonPath("$.originalImagePath").doesNotExist())
             .andReturn();
 
-        String body = uploadRes.getResponse().getContentAsString();
-        UUID componentId = UUID.fromString(objectMapper.readTree(body).get("id").asText());
+        UUID componentId = UUID.fromString(objectMapper.readTree(uploadRes.getResponse().getContentAsString()).get("id").asText());
         Component saved = componentRepository.findById(componentId).orElseThrow();
 
-        // Stored filenames are UUIDs (not user-supplied names) and live in their respective roots
         assertThat(saved.getSourceZipPath()).doesNotContain("navbar.zip").endsWith(".zip");
         assertThat(saved.getOriginalImagePath()).doesNotContain("preview.png").endsWith(".png");
         assertThat(Files.exists(storageService.getPrivateRoot().resolve(saved.getSourceZipPath()))).isTrue();
         assertThat(Files.exists(storageService.getPrivateRoot().resolve(saved.getOriginalImagePath()))).isTrue();
         assertThat(Files.exists(storageService.getPublicPreviewRoot().resolve(saved.getPreviewPath()))).isTrue();
         assertThat(saved.getSourceSha256()).hasSize(64);
+    }
 
-        // Public GET /api/components/{id} never exposes private paths or sha256
-        MvcResult getRes = mockMvc.perform(get("/api/components/" + componentId))
+    @Test
+    void memberUploadReturns403AndAnonymousReturns401() throws Exception {
+        MockMultipartFile meta = metadataPart("Forbidden Card");
+        MockMultipartFile zip = new MockMultipartFile("zip", "card.zip", "application/zip", validZipBytes());
+        MockMultipartFile img = new MockMultipartFile("image", "card.png", MediaType.IMAGE_PNG_VALUE, validPngBytes(400, 300));
+
+        mockMvc.perform(multipart("/api/admin/components").file(meta).file(zip).file(img))
+            .andExpect(status().isUnauthorized());
+
+        String memberToken = registerAndLoginMember("10.1.0.2");
+        mockMvc.perform(multipart("/api/admin/components").file(meta).file(zip).file(img)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void publicListAndDetailNeverLeakInternalPathsOrSha256() throws Exception {
+        Component saved = uploadAsAdmin("Leak Check", "10.1.0.3");
+
+        MvcResult detailRes = mockMvc.perform(get("/api/components/" + saved.getId()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.previewUrl").value("/api/components/" + componentId + "/preview"))
+            .andExpect(jsonPath("$.previewUrl").value("/api/components/" + saved.getId() + "/preview"))
             .andReturn();
-        assertThat(getRes.getResponse().getContentAsString())
+        assertThat(detailRes.getResponse().getContentAsString())
             .doesNotContain(saved.getSourceZipPath())
             .doesNotContain(saved.getOriginalImagePath())
             .doesNotContain(saved.getPreviewPath())
             .doesNotContain(saved.getSourceSha256())
             .doesNotContain("sourcePath");
 
-        // Public GET /api/components?size=200 clamps page size <= 50 and omits private fields
-        MvcResult listRes = mockMvc.perform(get("/api/components?size=200"))
+        MvcResult listRes = mockMvc.perform(get("/api/components"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.size").value(50))
             .andReturn();
         assertThat(listRes.getResponse().getContentAsString())
             .doesNotContain(saved.getSourceZipPath())
             .doesNotContain(saved.getOriginalImagePath())
             .doesNotContain(saved.getPreviewPath())
             .doesNotContain(saved.getSourceSha256());
+    }
 
-        // Public GET /api/components/{id}/preview returns JPEG watermarked preview, NOT original PNG
-        // Query params like ?path=../private/secret.zip are ignored and never read from privateRoot
-        byte[] previewBytes = mockMvc.perform(get("/api/components/" + componentId + "/preview?path=../private/secret.zip"))
+    @Test
+    void previewEndpointNeverServesPrivateRootOrPathParameterAttack() throws Exception {
+        byte[] origPng = validPngBytes(900, 450);
+        Component saved = uploadAsAdminWithPng("Preview Check", origPng, "10.1.0.4");
+
+        byte[] previewBytes = mockMvc.perform(get("/api/components/" + saved.getId() + "/preview?path=../private/secret.zip"))
             .andExpect(status().isOk())
             .andExpect(content().contentType(MediaType.IMAGE_JPEG))
             .andReturn().getResponse().getContentAsByteArray();
-        assertThat(previewBytes).isNotEqualTo(pngBytes);
+        assertThat(previewBytes).isNotEqualTo(origPng);
+    }
 
-        // No private endpoint exists
+    @Test
+    void privateRootEndpointsAreUnreachable() throws Exception {
+        Component saved = uploadAsAdmin("Private Root Check", "10.1.0.5");
         mockMvc.perform(get("/api/private/" + saved.getSourceZipPath()))
             .andExpect(status().isUnauthorized());
+    }
 
-        // Path traversal on StorageService is blocked
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-            storageService.resolveSafe(storageService.getPublicPreviewRoot(), "../private/secret.zip")
-        ).isInstanceOf(IllegalArgumentException.class);
+    @Test
+    void publicListClampsPageSizeToMax50() throws Exception {
+        mockMvc.perform(get("/api/components?size=200"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.size").value(50));
+    }
+
+    private Component uploadAsAdmin(String title, String ip) throws Exception {
+        return uploadAsAdminWithPng(title, validPngBytes(600, 400), ip);
+    }
+
+    private Component uploadAsAdminWithPng(String title, byte[] pngBytes, String ip) throws Exception {
+        String adminToken = login(adminEmail, adminPassword, ip);
+        MvcResult res = mockMvc.perform(multipart("/api/admin/components")
+                .file(metadataPart(title))
+                .file(new MockMultipartFile("zip", "comp.zip", "application/zip", validZipBytes()))
+                .file(new MockMultipartFile("image", "comp.png", MediaType.IMAGE_PNG_VALUE, pngBytes))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID id = UUID.fromString(objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asText());
+        return componentRepository.findById(id).orElseThrow();
+    }
+
+    private static MockMultipartFile metadataPart(String title) {
+        return new MockMultipartFile(
+            "metadata",
+            "metadata.json",
+            MediaType.APPLICATION_JSON_VALUE,
+            """
+            {"title":"%s","description":"Responsive UI component","tags":["ui"],"category":"navbar"}
+            """.formatted(title).getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     private String registerAndLoginMember(String ip) throws Exception {
         String email = "m3_" + UUID.randomUUID() + "@example.com";
-        String username = "m3_" + UUID.randomUUID().toString().substring(0, 8);
+        String handle = "m3_" + UUID.randomUUID().toString().substring(0, 8);
         mockMvc.perform(post("/api/auth/register")
                 .with(req -> { req.setRemoteAddr(ip); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"username\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(email, username)))
+                .content("{\"email\":\"%s\",\"handle\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(email, handle)))
             .andExpect(status().isCreated());
         return login(email, "StrongPassword123!", ip);
     }

@@ -4,7 +4,9 @@
 To keep drops fair for college friends, each Member may hold or own at most 3 components in 7 days, and hold at most 1 at a time.
 
 ## Decision
-Use a **rolling 168-hour window (`created_at >= now - 7 days`)** counting `HELD` and `CONFIRMED` claims (ignoring `EXPIRED` and `CANCELLED`), enforced atomically by locking the user's row (`SELECT ... FROM users WHERE id = :userId FOR UPDATE`) before counting.
+Use a **rolling 168-hour window (`created_at >= now - 7 days`)** counting non-expired `HELD` (`expires_at > now`) and `CONFIRMED` claims (ignoring `EXPIRED` and `CANCELLED`), plus **at most 1 active non-expired `HELD` claim at a time**, enforced atomically by locking the user's row (`SELECT ... FROM users WHERE id = :userId FOR UPDATE`) before counting.
+
+*(Clarification: Because a user can hold at most 1 component at a time, 5 parallel `hold` requests from one user on 5 different components yield **exactly 1** success; the 3-per-7-day quota is reached across sequential hold+confirm cycles.)*
 
 ## Alternatives
 1. **Calendar Week (e.g., Monday 00:00 UTC or IST)** — creates timezone confusion ("why did my friend's quota reset before mine?") and midnight traffic spikes.

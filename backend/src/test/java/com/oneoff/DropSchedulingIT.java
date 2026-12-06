@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
@@ -59,6 +60,7 @@ class DropSchedulingIT extends AbstractIntegrationTest {
     @Autowired private ComponentRepository componentRepository;
     @Autowired private DropScheduler dropScheduler;
     @Autowired private MutableClock clock;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @Value("${oneoff.admin.seed.email}")
     private String adminEmail;
@@ -68,6 +70,8 @@ class DropSchedulingIT extends AbstractIntegrationTest {
     @BeforeEach
     void resetState() {
         clock.setInstant(Instant.parse("2026-12-06T10:00:00Z"));
+        jdbcTemplate.execute("DELETE FROM idempotency_keys");
+        jdbcTemplate.execute("DELETE FROM claims");
         componentRepository.deleteAll();
     }
 
@@ -83,6 +87,13 @@ class DropSchedulingIT extends AbstractIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("UPCOMING"))
             .andExpect(jsonPath("$.countdownSeconds").value(300));
+
+        // 1 nanosecond before dropAt: still UPCOMING with countdownSeconds = 0
+        clock.setInstant(dropAt.minusNanos(1));
+        mockMvc.perform(get("/api/components/" + upcoming.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("UPCOMING"))
+            .andExpect(jsonPath("$.countdownSeconds").value(0));
 
         // Advance clock to exact dropAt WITHOUT running scheduler -> effectively AVAILABLE, countdown null
         clock.setInstant(dropAt);
@@ -144,7 +155,8 @@ class DropSchedulingIT extends AbstractIntegrationTest {
                 .content("{\"dropAt\":\"2026-12-06T09:59:00Z\"}"))
             .andExpect(status().isUnprocessableContent());
 
-        // Cannot reschedule ACQUIRED -> 409
+        // Set status directly to ACQUIRED in DB -> reschedule returns 409 and scheduler ignores it
+        jdbcTemplate.update("UPDATE components SET status = 'ACQUIRED' WHERE id = ?", acquired.getId());
         mockMvc.perform(put("/api/admin/components/" + acquired.getId() + "/schedule")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -191,11 +203,11 @@ class DropSchedulingIT extends AbstractIntegrationTest {
 
     private String registerAndLoginMember(String ip) throws Exception {
         String email = "m4_" + UUID.randomUUID() + "@example.com";
-        String username = "m4_" + UUID.randomUUID().toString().substring(0, 8);
+        String handle = "m4_" + UUID.randomUUID().toString().substring(0, 8);
         mockMvc.perform(post("/api/auth/register")
                 .with(req -> { req.setRemoteAddr(ip); return req; })
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"username\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(email, username)))
+                .content("{\"email\":\"%s\",\"handle\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(email, handle)))
             .andExpect(status().isCreated());
         return login(email, "StrongPassword123!", ip);
     }

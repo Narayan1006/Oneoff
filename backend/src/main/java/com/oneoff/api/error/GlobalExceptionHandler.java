@@ -3,21 +3,30 @@ package com.oneoff.api.error;
 import com.oneoff.api.AuthController.RateLimitExceededException;
 import com.oneoff.service.AuthService.DuplicateResourceException;
 import com.oneoff.service.AuthService.UnauthorizedException;
+import com.oneoff.service.ClaimService.ClaimConflictException;
+import com.oneoff.service.ClaimService.IdempotencyReuseException;
+import com.oneoff.service.ClaimService.QuotaExceededException;
 import com.oneoff.service.ComponentService.InvalidScheduleException;
 import com.oneoff.service.ComponentService.ResourceNotFoundException;
 import com.oneoff.service.ComponentService.StateConflictException;
 import com.oneoff.storage.ZipValidator.InvalidUploadException;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -39,6 +48,7 @@ public class GlobalExceptionHandler {
         ConstraintViolationException.class,
         IllegalArgumentException.class,
         MissingServletRequestPartException.class,
+        MissingRequestHeaderException.class,
         HttpMessageNotReadableException.class
     })
     public ResponseEntity<ErrorResponse> handleBadRequest(Exception ex) {
@@ -70,9 +80,42 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage());
     }
 
-    @ExceptionHandler(InvalidScheduleException.class)
-    public ResponseEntity<ErrorResponse> handleUnprocessable(InvalidScheduleException ex) {
-        return build(HttpStatus.UNPROCESSABLE_CONTENT, "UNPROCESSABLE_ENTITY", ex.getMessage());
+    @ExceptionHandler(QuotaExceededException.class)
+    public ResponseEntity<ErrorResponse> handleQuotaExceeded(QuotaExceededException ex) {
+        String requestId = MDC.get(RequestIdFilter.MDC_KEY);
+        ErrorResponse body = new ErrorResponse(
+            ex.getCode(),
+            ex.getMessage(),
+            requestId,
+            Instant.now(),
+            Map.of("nextSlotOpensAt", ex.getNextSlotOpensAt().toString())
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(ClaimConflictException.class)
+    public ResponseEntity<ErrorResponse> handleClaimConflict(ClaimConflictException ex) {
+        return build(HttpStatus.CONFLICT, ex.getCode(), ex.getMessage());
+    }
+
+    @ExceptionHandler({InvalidScheduleException.class, IdempotencyReuseException.class})
+    public ResponseEntity<ErrorResponse> handleUnprocessable(RuntimeException ex) {
+        String code = ex instanceof IdempotencyReuseException ? "IDEMPOTENCY_KEY_REUSE" : "UNPROCESSABLE_ENTITY";
+        return build(HttpStatus.UNPROCESSABLE_CONTENT, code, ex.getMessage());
+    }
+
+    @ExceptionHandler({
+        PessimisticLockingFailureException.class,
+        CannotAcquireLockException.class,
+        LockTimeoutException.class,
+        PessimisticLockException.class
+    })
+    public ResponseEntity<ErrorResponse> handleLockContention(Exception ex) {
+        String requestId = MDC.get(RequestIdFilter.MDC_KEY);
+        ErrorResponse body = new ErrorResponse("LOCK_CONTENTION", "Resource is busy, please retry.", requestId, Instant.now());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .header(HttpHeaders.RETRY_AFTER, "1")
+            .body(body);
     }
 
     @ExceptionHandler(RateLimitExceededException.class)

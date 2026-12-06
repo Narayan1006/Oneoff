@@ -53,20 +53,20 @@ public class AuthService {
     }
 
     @Transactional
-    public User register(String email, String username, String password) {
+    public User register(String email, String handle, String password) {
         String normalizedEmail = email.trim().toLowerCase();
-        String normalizedUsername = username.trim();
+        String normalizedHandle = handle.trim();
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new DuplicateResourceException("Email is already registered.");
         }
-        if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
-            throw new DuplicateResourceException("Username is already taken.");
+        if (userRepository.existsByHandleIgnoreCase(normalizedHandle)) {
+            throw new DuplicateResourceException("Handle is already taken.");
         }
         // Role is always MEMBER on public registration; any client-supplied role is ignored.
         User user = new User(
             UUID.randomUUID(),
             normalizedEmail,
-            normalizedUsername,
+            normalizedHandle,
             passwordEncoder.encode(password),
             Role.MEMBER,
             clock.instant()

@@ -22,6 +22,9 @@ public class User {
     @Column(nullable = false, unique = true, length = 64)
     private String username;
 
+    @Column(nullable = false, length = 20)
+    private String handle;
+
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
@@ -34,10 +37,11 @@ public class User {
 
     protected User() {}
 
-    public User(UUID id, String email, String username, String passwordHash, Role role, Instant createdAt) {
+    public User(UUID id, String email, String handle, String passwordHash, Role role, Instant createdAt) {
         this.id = id;
         this.email = email;
-        this.username = username;
+        this.username = handle;
+        this.handle = handle;
         this.passwordHash = passwordHash;
         this.role = role;
         this.createdAt = createdAt;
@@ -46,6 +50,7 @@ public class User {
     public UUID getId() { return id; }
     public String getEmail() { return email; }
     public String getUsername() { return username; }
+    public String getHandle() { return handle; }
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
     public Instant getCreatedAt() { return createdAt; }

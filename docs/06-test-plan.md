@@ -25,14 +25,14 @@
 | **FR-11** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (idempotent bulk flip, leaves `ACQUIRED`/`AVAILABLE` untouched) | Testcontainers / CI |
 | **FR-12** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (fixed `Clock` at `dropAt` without job) | Testcontainers / CI |
 | **FR-13** | Integration | `DropSchedulingIT.adminScheduleValidationAuthorizationAndAutoAssign` (2/day at 20:00 IST auto-assign; demo seed in M11) | Testcontainers / CI |
-| **FR-14** | Integration | `ClaimLifecycleIT.memberCanHoldAvailableComponentFor10Minutes` | Testcontainers / CI |
-| **FR-15** | Integration | `ClaimLifecycleIT.confirmTransitionsToAcquiredAndCreatesDelivery` | Testcontainers / CI |
-| **FR-16** | Integration | `ClaimLifecycleIT.cancelReturnsComponentToAvailable` | Testcontainers / CI |
-| **FR-17** | Integration | `ClaimExpiryIT.expiredHoldReleasedByJobAndLazilyOnNewClaim` | Testcontainers / CI |
-| **FR-18** | Integration | `ClaimLifecycleIT.rejectsInvalidTransitionsAndAcquiredMutations` | Testcontainers / CI |
-| **FR-19** | Integration | `QuotaIT.enforcesRolling7DayLimitAndOneActiveHold` | Testcontainers / CI |
-| **FR-20** | Integration | `ClaimIdempotencyIT.confirmRetryReplaysAndMismatchReturns422` | Testcontainers / CI |
-| **FR-21** | Integration | `ComponentQueryIT.acquiredShowsOwnerBadgeAndNoPrivateUrls` | Testcontainers / CI |
+| **FR-14** | Integration | `ClaimConcurrencyIT.holdUpcomingAndAcquiredRejected` & `expiryLazyAndScheduledJobAreIdempotent` | Testcontainers / CI |
+| **FR-15** | Integration | `ClaimConcurrencyIT.rollingQuotaOfThreeEnforcedAcrossWindowAndClockAdvance` & `parallelConfirmWithSameIdempotencyKeySucceedsOnceAndMismatchReturns422` | Testcontainers / CI |
+| **FR-16** | Integration | `ClaimConcurrencyIT.invalidTransitionMatrix` & `anotherUserCannotConfirmOrCancelClaim` | Testcontainers / CI |
+| **FR-17** | Integration | `ClaimConcurrencyIT.expiryLazyAndScheduledJobAreIdempotent` | Testcontainers / CI |
+| **FR-18** | Integration | `ClaimConcurrencyIT.invalidTransitionMatrix` & `holdUpcomingAndAcquiredRejected` | Testcontainers / CI |
+| **FR-19** | Integration | `ClaimConcurrencyIT.oneUserFiveParallelHoldsAllowsExactlyOne` & `rollingQuotaOfThreeEnforcedAcrossWindowAndClockAdvance` | Testcontainers / CI |
+| **FR-20** | Integration | `ClaimConcurrencyIT.parallelConfirmWithSameIdempotencyKeySucceedsOnceAndMismatchReturns422` | Testcontainers / CI |
+| **FR-21** | Integration | `ClaimConcurrencyIT.responsesNeverExposeOtherUsersEmailsIdsOrClaims` | Testcontainers / CI |
 | **FR-22** | Integration | `DeliveryControllerIT.nonOwnerDownloadReturns403` | Testcontainers / CI |
 | **FR-23** | Unit / Integration | `DeliveryServiceTest.injectsLicenseHeadersAndLogsDownloadAudit` | JUnit 5 + Testcontainers |
 | **FR-24** | Integration | `AiSearchIT.semanticSearchEmbedsMetadataOnlyAndRanksResults` | Testcontainers (Mock EmbeddingModel) |
@@ -41,9 +41,9 @@
 | **FR-27** | Unit / Integration | `AiBudgetServiceTest.blocksRequestsAfterDailyTokenCap` | JUnit 5 + Testcontainers |
 | **FR-28** | Frontend | `AppFlows.test.tsx` (feed, detail, My Components, AI search, admin, a11y/empty/error states) | Vitest + RTL / CI |
 | **FR-29** | Integration | `ErrorFormatIT.allErrorStatusesReturnStandardJsonWithRequestId` | Testcontainers / CI |
-| **NFR-1** | Integration | `ClaimConcurrencyIT.hundredParallelClaimsAllowExactlyOne` | Testcontainers / CI |
-| **NFR-2** | Integration | `ClaimConcurrencyIT.fiveParallelClaimsByOneUserRespectQuota` | Testcontainers / CI |
-| **NFR-3** | Integration | `ClaimConcurrencyIT.concurrentClaimConfirmCancelAndExpiryNeverDeadlock` | Testcontainers / CI |
+| **NFR-1** | Integration | `ClaimConcurrencyIT.hundredDifferentUsersHoldSameComponentAllowsExactlyOne` | Testcontainers / CI |
+| **NFR-2** | Integration | `ClaimConcurrencyIT.oneUserFiveParallelHoldsAllowsExactlyOne` & `rollingQuotaOfThreeEnforcedAcrossWindowAndClockAdvance` | Testcontainers / CI |
+| **NFR-3** | Integration | `ClaimConcurrencyIT.mixedStressTestNeverDeadlocksOrLeaks500` | Testcontainers / CI |
 | **NFR-4** | Unit / Boot | `StartupConfigTest.failsWithoutJwtSecret` | Spring Boot Test / CI |
 | **NFR-5** | Integration | `AuthAndSecurityIT.rateLimitOnLoginAndRegisterReturns429WithRetryAfter` | Testcontainers / CI |
 | **NFR-6** | Integration | `AuthAndSecurityIT.loginGenericErrorAndAccessMeAndNoSecretsLogged` | Testcontainers / CI |

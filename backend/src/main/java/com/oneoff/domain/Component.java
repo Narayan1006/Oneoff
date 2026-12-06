@@ -107,6 +107,19 @@ public class Component {
         this.dropAt = dropAt;
     }
 
+    public void markHeld() {
+        this.status = ComponentStatus.HELD;
+    }
+
+    public void markAvailable() {
+        this.status = ComponentStatus.AVAILABLE;
+    }
+
+    public void markAcquired(UUID ownerId) {
+        this.status = ComponentStatus.ACQUIRED;
+        this.ownerId = ownerId;
+    }
+
     public UUID getId() { return id; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }

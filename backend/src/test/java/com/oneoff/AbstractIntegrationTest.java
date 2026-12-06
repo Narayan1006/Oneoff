@@ -13,7 +13,7 @@ public abstract class AbstractIntegrationTest {
     @ServiceConnection
     static final PostgreSQLContainer postgres = new PostgreSQLContainer(
         DockerImageName.parse("pgvector/pgvector:pg16").asCompatibleSubstituteFor("postgres")
-    );
+    ).withCommand("postgres", "-c", "max_connections=300");
 
     static {
         postgres.start();

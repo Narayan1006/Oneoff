@@ -3,17 +3,24 @@ package com.oneoff.repository;
 import com.oneoff.domain.Component;
 import com.oneoff.domain.ComponentCategory;
 import com.oneoff.domain.ComponentStatus;
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ComponentRepository extends JpaRepository<Component, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Component c WHERE c.id = :id")
+    Optional<Component> findByIdForUpdate(@Param("id") UUID id);
 
     @Query("""
         SELECT c FROM Component c

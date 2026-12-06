@@ -62,7 +62,7 @@ OneOff enforces:
 | Metric | Target | Status |
 | --- | --- | --- |
 | Single-component concurrency | 100 parallel claim requests on 1 component -> **exactly 1** succeeds | Testable in CI (M6) |
-| Quota concurrency | 1 user, 5 parallel claim requests on 5 components -> **exactly 3** succeed | Testable in CI (M6) |
+| Quota concurrency | 1 user, 5 parallel hold requests on 5 components -> **exactly 1** succeeds (max 1 active hold); 3-per-7-day quota enforced | Testable in CI (M5) |
 | Claim p95 latency under load | `< [ADD_METRIC] ms` at `[ADD_METRIC]` concurrent users | `[ADD_METRIC]` |
 | Real user adoption | `10 to 20` active college users over `2` weeks | `[ADD_METRIC]` |
 | Daily drop reliability | `100%` of scheduled drops become claimable at `drop_at` | Testable in CI (M4) |

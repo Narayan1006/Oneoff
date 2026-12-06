@@ -1,4 +1,9 @@
 spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 40
+      minimum-idle: 2
+      connection-timeout: 30000
   jpa:
     open-in-view: false
     hibernate:
@@ -49,3 +54,9 @@ oneoff:
     time-local: "20:00"
     zone-id: Asia/Kolkata
     scheduler-interval-ms: 30000
+  claims:
+    hold-ttl-seconds: 600
+    idempotency-ttl-seconds: 86400
+    expiry-interval-ms: 60000
+  db:
+    lock-timeout-ms: 3000

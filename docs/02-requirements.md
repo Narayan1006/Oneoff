@@ -25,7 +25,7 @@
 ### Auth & Roles
 | ID | Requirement | Acceptance Criterion |
 | --- | --- | --- |
-| **FR-1** | Users can register as `MEMBER` with unique email, username, and password hashed with BCrypt/Argon2. | `POST /api/auth/register` creates a `MEMBER` (ignoring any role field in payload) and returns 201; duplicate email/username returns 409. |
+| **FR-1** | Users can register as `MEMBER` with unique email, unique case-insensitive `handle` (3–20 chars, `[a-zA-Z0-9_]`), and password hashed with Argon2id. | `POST /api/auth/register` creates a `MEMBER` (ignoring any role field in payload) and returns 201; duplicate email/handle returns 409. |
 | **FR-2** | Users can log in and receive a short-lived JWT access token and a refresh token. | `POST /api/auth/login` with valid credentials returns access + refresh tokens; invalid credentials return 401. |
 | **FR-3** | Users can exchange a valid refresh token for a new access token; refresh tokens cannot access API endpoints. | `POST /api/auth/refresh` returns a new access token; presenting a refresh token as a `Bearer` token on `/api/claims` returns 401. |
 | **FR-4** | `ADMIN` accounts are created only via seed/config; role checks enforce `VISITOR`, `MEMBER`, and `ADMIN` boundaries. | Unauthenticated request to protected route returns 401; `MEMBER` calling `/api/admin/**` returns 403. |
@@ -50,18 +50,18 @@
 ### Claim Flow, State Machine, Quota & Idempotency
 | ID | Requirement | Acceptance Criterion |
 | --- | --- | --- |
-| **FR-14** | A `MEMBER` can hold an `AVAILABLE` component for 10 minutes (`HELD`), transitioning component status to `HELD`. | `POST /api/components/{id}/claim` creates a `HELD` claim (`expires_at = now + 10m`) and sets component to `HELD`. |
+| **FR-14** | A `MEMBER` can hold an `AVAILABLE` component for 10 minutes (`HELD`), transitioning component status to `HELD`. | `POST /api/components/{id}/holds` creates a `HELD` claim (`expires_at = now + 10m`) and sets component to `HELD`. |
 | **FR-15** | A `MEMBER` can confirm their active `HELD` claim via `PaymentGateway` (mock in v1), transitioning claim to `CONFIRMED` and component to `ACQUIRED`. | `POST /api/claims/{id}/confirm` sets claim `CONFIRMED`, component `ACQUIRED`, creates a `deliveries` record, and returns 200. |
-| **FR-16** | A `MEMBER` can cancel their active `HELD` claim (`CANCELLED`), returning component to `AVAILABLE`. | `POST /api/claims/{id}/cancel` sets claim `CANCELLED` and component `AVAILABLE`. |
+| **FR-16** | A `MEMBER` can cancel their active `HELD` claim (`CANCELLED`), returning component to `AVAILABLE`. | `DELETE /api/claims/{id}` sets claim `CANCELLED` and component `AVAILABLE`. |
 | **FR-17** | Expired `HELD` claims transition to `EXPIRED` and return component to `AVAILABLE` via both a 1-minute job and lazy check inside claim transactions. | A `HELD` claim past `expires_at` is released by the expiry job and is also immediately overridden/expired by a new claim attempt. |
 | **FR-18** | Invalid claim state transitions and any modification to an `ACQUIRED` component (even by `ADMIN`) are rejected. | Confirming an `EXPIRED`/`CANCELLED` claim or altering an `ACQUIRED` component returns 409. |
 | **FR-19** | Rolling 7-day quota limits each user to at most 3 `HELD` + `CONFIRMED` claims and at most 1 active `HELD` claim at a time. | 4th claim in 7 days or 2nd simultaneous `HELD` claim returns 429/409 with `next_slot_opens_at` timestamp. |
-| **FR-20** | `POST /api/claims/{id}/confirm` requires `Idempotency-Key` (24h TTL, configurable); same key + same payload replays the original response; same key + different payload returns 422; concurrent requests with the same key serialize cleanly. | Repeating confirm with same key returns identical 200 payload; reusing key with different payload returns 422; concurrent identical confirms execute `PaymentGateway` once. |
+| **FR-20** | `POST /api/claims/{id}/confirm` requires `Idempotency-Key` (8–64 chars, 24h TTL); same key + payload replays stored response with `Idempotent-Replay: true`; different payload returns `422 IDEMPOTENCY_KEY_REUSE`; failed confirms roll back. | Repeating confirm with same key returns identical 200 payload + `Idempotent-Replay: true`; reusing key with different claim returns 422; 10 parallel confirms succeed once. |
 
 ### Ownership, Delivery & Audit
 | ID | Requirement | Acceptance Criterion |
 | --- | --- | --- |
-| **FR-21** | Public endpoints display `ACQUIRED` components with their watermarked preview and `"Acquired by @username"` badge. | `GET /api/components` and `GET /api/components/{id}` return `ownerUsername` only when `ACQUIRED` and never return source URLs. |
+| **FR-21** | Public endpoints display `ACQUIRED` components with their watermarked preview and `acquiredBy` (`@handle`, never email or user ID). | `GET /api/components` and `GET /api/components/{id}` return `acquiredBy` only when `ACQUIRED` and never return source URLs or emails. |
 | **FR-22** | Only the verified owner can download the source zip via authenticated streaming; non-owners get 403. | `GET /api/components/{id}/download` streams zip for owner (200), returns 403 for other members, and 401 for visitors. |
 | **FR-23** | Delivered zip contains `.jsx` files, `README.md`, `LICENSE.txt`, header comments (`license_id`, `owner_id`), version number, and stored SHA-256 hashes; each download writes an audit row. | Unzipping downloaded file verifies all required files and header comments; `downloads` table records `user_id`, `delivery_id`, `downloaded_at`, `ip_address`. |
 
@@ -86,8 +86,8 @@
 | ID | Category | Requirement | Acceptance Criterion |
 | --- | --- | --- | --- |
 | **NFR-1** | Concurrency Correctness | 100 parallel claims on 1 `AVAILABLE` component result in **exactly 1** `HELD` claim and 99 rejections. | Integration test with 100 threads against PostgreSQL passes 100% of runs. |
-| **NFR-2** | Quota Atomicity | 1 user sending 5 parallel claims on 5 `AVAILABLE` components acquires/holds **at most 3** (and at most 1 active `HELD` if enforced sequentially, or max 3 across confirm cycles). | Integration test with user-row `SELECT ... FOR UPDATE` passes with exact expected count. |
-| **NFR-3** | Deadlock Freedom | All multi-row transactions (`claim`, `confirm`, `cancel`, and `expiry job`) acquire locks in strict order: `users` row first, then `components` row. | Concurrent mixed claim/confirm/cancel/expiry stress test completes with zero PostgreSQL deadlock errors (`40P01`). |
+| **NFR-2** | Quota & Active-Hold Atomicity | 1 user sending 5 parallel hold requests on 5 `AVAILABLE` components gets **at most 1** active `HELD` claim; rolling 7-day limit caps non-expired `HELD` + `CONFIRMED` at **3**. | Integration test with `users` `SELECT ... FOR UPDATE` passes both active-hold and 3-claim rolling-window assertions. |
+| **NFR-3** | Deadlock Freedom & Lock Timeout | All multi-row claim transactions acquire locks in strict order: `users` -> `components` -> `claims` (`FOR UPDATE`, expiry job: `components` -> `claims`), with `SET LOCAL lock_timeout` mapped to 503/409. | Concurrent mixed hold/confirm/cancel/expiry stress test completes with zero unhandled 500s or deadlocks. |
 | **NFR-4** | Fail-Fast Config | Application refuses to start if JWT secret, DB password, or required config is missing or uses a placeholder value. | Startup test with missing/placeholder `JWT_SECRET` fails context initialization immediately. |
 | **NFR-5** | Rate Limiting | Login, claim, download, and AI endpoints enforce rate limits (returning 429). | Burst requests beyond threshold return 429 with `Retry-After` header. |
 | **NFR-6** | Observability | Structured JSON logs include `requestId` (MDC) on every request and never log passwords, tokens, or secrets. | Log output assertion verifies JSON structure, `requestId`, and absence of raw JWTs/secrets. |

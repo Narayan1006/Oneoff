@@ -7,4 +7,6 @@ public record AuthenticatedUser(
     UUID id,
     String username,
     Role role
-) {}
+) {
+    public String handleOrUsername() { return username; }
+}

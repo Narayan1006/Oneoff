@@ -68,6 +68,12 @@ oneoff:
     time-local: ${DROPS_TIME_LOCAL:"20:00"}
     zone-id: ${DROPS_ZONE_ID:Asia/Kolkata}
     scheduler-interval-ms: ${DROPS_SCHEDULER_INTERVAL_MS:30000}
+  claims:
+    hold-ttl-seconds: ${CLAIMS_HOLD_TTL_SECONDS:600}
+    idempotency-ttl-seconds: ${CLAIMS_IDEMPOTENCY_TTL_SECONDS:86400}
+    expiry-interval-ms: ${CLAIMS_EXPIRY_INTERVAL_MS:60000}
+  db:
+    lock-timeout-ms: ${DB_LOCK_TIMEOUT_MS:3000}
   ai:
     max-tool-calls: ${AI_MAX_TOOL_CALLS:3}
     tweak:

@@ -40,11 +40,11 @@ public class AuthController {
 
     public record RegisterRequest(
         @NotBlank @Email @Size(max = 255) String email,
-        @NotBlank @Size(min = 3, max = 32) @Pattern(regexp = "^[a-zA-Z0-9_]+$") String username,
+        @NotBlank @Size(min = 3, max = 20) @Pattern(regexp = "^[a-zA-Z0-9_]+$") String handle,
         @NotBlank @Size(min = 8, max = 128) String password
     ) {}
 
-    public record RegisterResponse(UUID id, String email, String username, String role) {}
+    public record RegisterResponse(UUID id, String email, String handle, String role) {}
 
     public record LoginRequest(
         @NotBlank @Email String email,
@@ -98,9 +98,9 @@ public class AuthController {
         HttpServletRequest httpRequest
     ) {
         enforceRateLimit("register:" + clientIp(httpRequest), registerMaxRequests, registerWindowSeconds);
-        var user = authService.register(request.email(), request.username(), request.password());
+        var user = authService.register(request.email(), request.handle(), request.password());
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(new RegisterResponse(user.getId(), user.getEmail(), user.getUsername(), user.getRole().name()));
+            .body(new RegisterResponse(user.getId(), user.getEmail(), user.getHandle(), user.getRole().name()));
     }
 
     @PostMapping("/login")
