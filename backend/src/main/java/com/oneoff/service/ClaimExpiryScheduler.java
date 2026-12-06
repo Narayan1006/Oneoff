@@ -33,8 +33,12 @@ public class ClaimExpiryScheduler {
         List<Claim> overdue = claimRepository.findExpiredHolds(clock.instant());
         int released = 0;
         for (Claim candidate : overdue) {
-            if (claimService.expireSingleHold(candidate.getId(), candidate.getComponentId())) {
-                released++;
+            try {
+                if (claimService.expireSingleHold(candidate.getId(), candidate.getComponentId())) {
+                    released++;
+                }
+            } catch (RuntimeException ex) {
+                log.warn("Failed to expire claimId={}: {}", candidate.getId(), ex.getMessage());
             }
         }
         if (released > 0) {

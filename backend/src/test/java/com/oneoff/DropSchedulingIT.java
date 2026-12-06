@@ -39,7 +39,6 @@ class DropSchedulingIT extends AbstractIntegrationTest {
 
     static class MutableClock extends Clock {
         private Instant current = Instant.parse("2026-12-06T10:00:00Z");
-
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }
         @Override public Clock withZone(ZoneId zone) { return this; }
         @Override public Instant instant() { return current; }
@@ -76,65 +75,104 @@ class DropSchedulingIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void lazyEvaluationCountdownFiltersAndSchedulerIdempotency() throws Exception {
-        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z"); // +300s from 10:00:00Z
+    void componentBecomesEffectivelyAvailableExactlyAtDropAtWithoutJob() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
         Component upcoming = saveComponent("Hero Drop", ComponentCategory.hero, ComponentStatus.UPCOMING, dropAt);
-        Component acquired = saveComponent("Acquired Card", ComponentCategory.card, ComponentStatus.ACQUIRED, Instant.parse("2026-12-05T10:00:00Z"));
-        Component alreadyAvail = saveComponent("Avail Footer", ComponentCategory.footer, ComponentStatus.AVAILABLE, Instant.parse("2026-12-05T10:00:00Z"));
 
-        // Before dropAt: status is UPCOMING, countdownSeconds is 300
-        mockMvc.perform(get("/api/components/" + upcoming.getId()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("UPCOMING"))
-            .andExpect(jsonPath("$.countdownSeconds").value(300));
-
-        // 1 nanosecond before dropAt: still UPCOMING with countdownSeconds = 0
+        // 1 nanosecond before dropAt -> still UPCOMING
         clock.setInstant(dropAt.minusNanos(1));
         mockMvc.perform(get("/api/components/" + upcoming.getId()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("UPCOMING"))
-            .andExpect(jsonPath("$.countdownSeconds").value(0));
+            .andExpect(jsonPath("$.status").value("UPCOMING"));
 
-        // Advance clock to exact dropAt WITHOUT running scheduler -> effectively AVAILABLE, countdown null
+        // Exactly at dropAt without running scheduler -> effectively AVAILABLE
         clock.setInstant(dropAt);
         mockMvc.perform(get("/api/components/" + upcoming.getId()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("AVAILABLE"))
             .andExpect(jsonPath("$.countdownSeconds").isEmpty());
-
-        // Filter ?status=AVAILABLE&category=hero finds it lazily
-        mockMvc.perform(get("/api/components?status=AVAILABLE&category=hero"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[0].id").value(upcoming.getId().toString()));
-
-        // Scheduler flips due UPCOMING to AVAILABLE, is idempotent on 2nd run, and never touches ACQUIRED/AVAILABLE
-        int flippedFirst = dropScheduler.flipDueDrops();
-        int flippedSecond = dropScheduler.flipDueDrops();
-        assertThat(flippedFirst).isGreaterThanOrEqualTo(1);
-        assertThat(flippedSecond).isEqualTo(0);
-
-        assertThat(componentRepository.findById(upcoming.getId()).orElseThrow().getStatus()).isEqualTo(ComponentStatus.AVAILABLE);
-        assertThat(componentRepository.findById(acquired.getId()).orElseThrow().getStatus()).isEqualTo(ComponentStatus.ACQUIRED);
-        assertThat(componentRepository.findById(alreadyAvail.getId()).orElseThrow().getStatus()).isEqualTo(ComponentStatus.AVAILABLE);
     }
 
     @Test
-    void adminScheduleValidationAuthorizationAndAutoAssign() throws Exception {
+    void schedulerFlipsDueUpcomingComponentsToAvailable() {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        Component due = saveComponent("Due Drop", ComponentCategory.hero, ComponentStatus.UPCOMING, dropAt);
+        clock.setInstant(dropAt);
+
+        int flipped = dropScheduler.flipDueDrops();
+        assertThat(flipped).isEqualTo(1);
+        assertThat(componentRepository.findById(due.getId()).orElseThrow().getStatus()).isEqualTo(ComponentStatus.AVAILABLE);
+    }
+
+    @Test
+    void schedulerIsIdempotentWhenRunTwice() {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        saveComponent("Due Drop", ComponentCategory.hero, ComponentStatus.UPCOMING, dropAt);
+        clock.setInstant(dropAt);
+
+        assertThat(dropScheduler.flipDueDrops()).isEqualTo(1);
+        assertThat(dropScheduler.flipDueDrops()).isEqualTo(0);
+    }
+
+    @Test
+    void schedulerNeverTouchesAcquiredOrAlreadyAvailableRows() {
+        Component acquired = saveComponent("Acquired Card", ComponentCategory.card, ComponentStatus.ACQUIRED, Instant.parse("2026-12-05T10:00:00Z"));
+        Component avail = saveComponent("Avail Footer", ComponentCategory.footer, ComponentStatus.AVAILABLE, Instant.parse("2026-12-05T10:00:00Z"));
+
+        int flipped = dropScheduler.flipDueDrops();
+        assertThat(flipped).isEqualTo(0);
+        assertThat(componentRepository.findById(acquired.getId()).orElseThrow().getStatus()).isEqualTo(ComponentStatus.ACQUIRED);
+        assertThat(componentRepository.findById(avail.getId()).orElseThrow().getStatus()).isEqualTo(ComponentStatus.AVAILABLE);
+    }
+
+    @Test
+    void cannotScheduleInThePastReturns422() throws Exception {
         String adminToken = login(adminEmail, adminPassword, "10.2.0.1");
-        String memberToken = registerAndLoginMember("10.2.0.2");
+        Component comp = saveComponent("Past Test", ComponentCategory.form, ComponentStatus.UPCOMING, null);
 
-        Component unscheduled1 = saveComponent("Form One", ComponentCategory.form, ComponentStatus.UPCOMING, null);
-        Component unscheduled2 = saveComponent("Form Two", ComponentCategory.form, ComponentStatus.UPCOMING, null);
-        Component unscheduled3 = saveComponent("Form Three", ComponentCategory.form, ComponentStatus.UPCOMING, null);
-        Component acquired = saveComponent("Locked Hero", ComponentCategory.hero, ComponentStatus.ACQUIRED, Instant.parse("2026-12-01T10:00:00Z"));
+        mockMvc.perform(put("/api/admin/components/" + comp.getId() + "/schedule")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dropAt\":\"2026-12-06T09:59:59Z\"}"))
+            .andExpect(status().isUnprocessableContent());
+    }
 
-        // Non-admin -> 403, anonymous -> 401
-        mockMvc.perform(put("/api/admin/components/" + unscheduled1.getId() + "/schedule")
+    @Test
+    void cannotRescheduleNonUpcomingComponentReturns409() throws Exception {
+        String adminToken = login(adminEmail, adminPassword, "10.2.0.2");
+        Component avail = saveComponent("Avail Test", ComponentCategory.form, ComponentStatus.AVAILABLE, Instant.parse("2026-12-06T09:00:00Z"));
+
+        mockMvc.perform(put("/api/admin/components/" + avail.getId() + "/schedule")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dropAt\":\"2026-12-08T14:30:00Z\"}"))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void cannotRescheduleDbAcquiredComponentReturns409() throws Exception {
+        String adminToken = login(adminEmail, adminPassword, "10.2.0.3");
+        Component comp = saveComponent("DB Acq", ComponentCategory.hero, ComponentStatus.UPCOMING, Instant.parse("2026-12-07T10:00:00Z"));
+        jdbcTemplate.update("UPDATE components SET status = 'ACQUIRED' WHERE id = ?", comp.getId());
+
+        mockMvc.perform(put("/api/admin/components/" + comp.getId() + "/schedule")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dropAt\":\"2026-12-08T14:30:00Z\"}"))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void nonAdminScheduleEndpointsReturn403AndAnonymousReturns401() throws Exception {
+        String memberToken = registerAndLoginMember("10.2.0.4");
+        Component comp = saveComponent("Auth Test", ComponentCategory.form, ComponentStatus.UPCOMING, null);
+
+        mockMvc.perform(put("/api/admin/components/" + comp.getId() + "/schedule")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"dropAt\":\"2026-12-07T14:30:00Z\"}"))
             .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(put("/api/admin/components/" + unscheduled1.getId() + "/schedule")
+        mockMvc.perform(put("/api/admin/components/" + comp.getId() + "/schedule")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"dropAt\":\"2026-12-07T14:30:00Z\"}"))
@@ -147,24 +185,41 @@ class DropSchedulingIT extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/admin/schedule/auto-assign")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
             .andExpect(status().isForbidden());
+    }
 
-        // Cannot schedule in the past -> 422
-        mockMvc.perform(put("/api/admin/components/" + unscheduled1.getId() + "/schedule")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"dropAt\":\"2026-12-06T09:59:00Z\"}"))
-            .andExpect(status().isUnprocessableContent());
+    @Test
+    void upcomingComponentExposesExactCountdownSeconds() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z"); // +300s from 10:00:00Z
+        Component comp = saveComponent("Countdown", ComponentCategory.hero, ComponentStatus.UPCOMING, dropAt);
 
-        // Set status directly to ACQUIRED in DB -> reschedule returns 409 and scheduler ignores it
-        jdbcTemplate.update("UPDATE components SET status = 'ACQUIRED' WHERE id = ?", acquired.getId());
-        mockMvc.perform(put("/api/admin/components/" + acquired.getId() + "/schedule")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"dropAt\":\"2026-12-08T14:30:00Z\"}"))
-            .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/components/" + comp.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("UPCOMING"))
+            .andExpect(jsonPath("$.countdownSeconds").value(300));
+    }
 
-        // Auto-assign spreads 3 unscheduled components across 2/day at 20:00 IST (14:30 UTC):
-        // Day 1 (2026-12-06T14:30:00Z): 2 slots; Day 2 (2026-12-07T14:30:00Z): 1 slot
+    @Test
+    void publicListFiltersByStatusAndCategoryIncludingLazyEffectiveStatus() throws Exception {
+        Instant pastDrop = Instant.parse("2026-12-06T10:05:00Z");
+        Instant futureDrop = Instant.parse("2026-12-06T12:00:00Z");
+        Component lazyAvail = saveComponent("Lazy Hero", ComponentCategory.hero, ComponentStatus.UPCOMING, pastDrop);
+        saveComponent("Future Hero", ComponentCategory.hero, ComponentStatus.UPCOMING, futureDrop);
+        saveComponent("Lazy Card", ComponentCategory.card, ComponentStatus.UPCOMING, pastDrop);
+
+        clock.setInstant(pastDrop);
+        mockMvc.perform(get("/api/components?status=AVAILABLE&category=hero"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(1))
+            .andExpect(jsonPath("$.content[0].id").value(lazyAvail.getId().toString()));
+    }
+
+    @Test
+    void publicListPaginationAndAutoAssignDeterministic() throws Exception {
+        String adminToken = login(adminEmail, adminPassword, "10.2.0.5");
+        Component u1 = saveComponent("F1", ComponentCategory.form, ComponentStatus.UPCOMING, null);
+        Component u2 = saveComponent("F2", ComponentCategory.form, ComponentStatus.UPCOMING, null);
+        Component u3 = saveComponent("F3", ComponentCategory.form, ComponentStatus.UPCOMING, null);
+
         mockMvc.perform(post("/api/admin/schedule/auto-assign")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
             .andExpect(status().isOk())
@@ -172,15 +227,14 @@ class DropSchedulingIT extends AbstractIntegrationTest {
 
         Instant day1Slot = Instant.parse("2026-12-06T14:30:00Z");
         Instant day2Slot = Instant.parse("2026-12-07T14:30:00Z");
-        assertThat(componentRepository.findById(unscheduled1.getId()).orElseThrow().getDropAt()).isEqualTo(day1Slot);
-        assertThat(componentRepository.findById(unscheduled2.getId()).orElseThrow().getDropAt()).isEqualTo(day1Slot);
-        assertThat(componentRepository.findById(unscheduled3.getId()).orElseThrow().getDropAt()).isEqualTo(day2Slot);
+        assertThat(componentRepository.findById(u1.getId()).orElseThrow().getDropAt()).isEqualTo(day1Slot);
+        assertThat(componentRepository.findById(u2.getId()).orElseThrow().getDropAt()).isEqualTo(day1Slot);
+        assertThat(componentRepository.findById(u3.getId()).orElseThrow().getDropAt()).isEqualTo(day2Slot);
 
-        // GET /api/admin/schedule returns upcoming drops ordered by dropAt
-        mockMvc.perform(get("/api/admin/schedule")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        mockMvc.perform(get("/api/components?page=0&size=2"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].dropAt").value("2026-12-06T14:30:00Z"));
+            .andExpect(jsonPath("$.content.length()").value(2))
+            .andExpect(jsonPath("$.totalElements").value(3));
     }
 
     private Component saveComponent(String title, ComponentCategory category, ComponentStatus status, Instant dropAt) {

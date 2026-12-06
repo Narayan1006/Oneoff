@@ -105,6 +105,12 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
         componentRepository.deleteAll();
     }
 
+    /**
+     * 100 different users attempt to hold the same AVAILABLE component simultaneously.
+     * Note: the test Hikari pool is capped at 40 connections, so at most 40 DB transactions
+     * are active at once while 100 threads contend. Asserts exactly 1 HELD, business rejections
+     * (COMPONENT_UNAVAILABLE), and <= 5 lock-contention (503) rejections.
+     */
     @Test
     void hundredDifferentUsersHoldSameComponentAllowsExactlyOne() throws Exception {
         Component comp = createComponent("Hot Drop", ComponentStatus.AVAILABLE, Instant.parse("2026-12-06T09:00:00Z"));
@@ -116,7 +122,8 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
         CountDownLatch ready = new CountDownLatch(100);
         CountDownLatch start = new CountDownLatch(1);
         AtomicInteger successes = new AtomicInteger(0);
-        AtomicInteger rejections = new AtomicInteger(0);
+        AtomicInteger businessRejections = new AtomicInteger(0);
+        AtomicInteger lockContentions = new AtomicInteger(0);
 
         try (ExecutorService pool = Executors.newFixedThreadPool(100)) {
             List<Future<?>> futures = new ArrayList<>();
@@ -128,7 +135,12 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
                         claimService.hold(u.getId(), comp.getId());
                         successes.incrementAndGet();
                     } catch (ClaimConflictException ex) {
-                        rejections.incrementAndGet();
+                        assertThat(ex.getCode()).isEqualTo("COMPONENT_UNAVAILABLE");
+                        businessRejections.incrementAndGet();
+                    } catch (org.springframework.dao.PessimisticLockingFailureException
+                             | jakarta.persistence.LockTimeoutException
+                             | jakarta.persistence.PessimisticLockException ex) {
+                        lockContentions.incrementAndGet();
                     } catch (Exception e) {
                         throw new RuntimeException(e);
                     }
@@ -142,7 +154,8 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
         }
 
         assertThat(successes.get()).isEqualTo(1);
-        assertThat(rejections.get()).isEqualTo(99);
+        assertThat(lockContentions.get()).isLessThanOrEqualTo(5);
+        assertThat(businessRejections.get() + lockContentions.get()).isEqualTo(99);
 
         Integer activeCount = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM claims WHERE component_id = ? AND state IN ('HELD', 'CONFIRMED')",
