@@ -28,6 +28,7 @@ import com.oneoff.service.ClaimService.ClaimResponse;
 import com.oneoff.service.ClaimService.ConfirmResult;
 import com.oneoff.service.ClaimService.QuotaExceededException;
 import com.oneoff.service.ComponentService.ResourceNotFoundException;
+import com.oneoff.service.MockPaymentGateway;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -44,6 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -51,6 +53,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -63,6 +67,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class ClaimConcurrencyIT extends AbstractIntegrationTest {
 
     static class MutableClock extends Clock {
@@ -93,6 +98,7 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
     @Autowired private JwtService jwtService;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private MutableClock clock;
+    @Autowired private MockPaymentGateway mockPaymentGateway;
 
     @Value("${oneoff.admin.seed.email}")
     private String adminEmail;
@@ -112,7 +118,7 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
      * (COMPONENT_UNAVAILABLE), and <= 5 lock-contention (503) rejections.
      */
     @Test
-    void hundredDifferentUsersHoldSameComponentAllowsExactlyOne() throws Exception {
+    void hundredDifferentUsersHoldSameComponentAllowsExactlyOne(CapturedOutput output) throws Exception {
         Component comp = createComponent("Hot Drop", ComponentStatus.AVAILABLE, Instant.parse("2026-12-06T09:00:00Z"));
         List<User> users = new ArrayList<>();
         for (int i = 0; i < 100; i++) {
@@ -156,6 +162,7 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
         assertThat(successes.get()).isEqualTo(1);
         assertThat(lockContentions.get()).isLessThanOrEqualTo(5);
         assertThat(businessRejections.get() + lockContentions.get()).isEqualTo(99);
+        assertThat(output.getAll()).doesNotContain("uq_claims_active_component");
 
         Integer activeCount = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM claims WHERE component_id = ? AND state IN ('HELD', 'CONFIRMED')",
@@ -322,6 +329,23 @@ class ClaimConcurrencyIT extends AbstractIntegrationTest {
                 .header("Idempotency-Key", key))
             .andExpect(status().isOk())
             .andExpect(header().string("Idempotent-Replay", "true"));
+    }
+
+    @Test
+    void failedConfirmRollsBackIdempotencyKeyAndAllowsRetryWithSameKey() {
+        User user = createMember("fail_idem");
+        Component comp = createComponent("FailIdem", ComponentStatus.AVAILABLE, Instant.parse("2026-12-06T09:00:00Z"));
+        ClaimResponse hold = claimService.hold(user.getId(), comp.getId());
+        String key = "retry-after-fail-1";
+
+        mockPaymentGateway.setFailNext(true);
+        assertThatThrownBy(() -> claimService.confirm(user.getId(), hold.id(), key))
+            .isInstanceOf(IllegalStateException.class);
+
+        // Because the failed confirm rolled back, retrying with the SAME key must succeed (not replay an error)
+        ConfirmResult retried = claimService.confirm(user.getId(), hold.id(), key);
+        assertThat(retried.replayed()).isFalse();
+        assertThat(retried.response().state()).isEqualTo("CONFIRMED");
     }
 
     @Test

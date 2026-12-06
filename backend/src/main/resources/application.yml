@@ -65,7 +65,7 @@ oneoff:
     opacity: ${WATERMARK_OPACITY:0.35}
   drops:
     per-day: ${DROPS_PER_DAY:2}
-    time-local: ${DROPS_TIME_LOCAL:"20:00"}
+    time-local: "${DROPS_TIME_LOCAL:20:00}"
     zone-id: ${DROPS_ZONE_ID:Asia/Kolkata}
     scheduler-interval-ms: ${DROPS_SCHEDULER_INTERVAL_MS:30000}
   claims:

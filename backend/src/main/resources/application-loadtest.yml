@@ -1,0 +1,24 @@
+# TEST-ONLY profile for k6 load testing. Never use in production.
+oneoff:
+  loadtest:
+    enabled: ${LOADTEST_ENABLED:false}
+    user-count: 100
+    component-count: 25
+    user-password: ${LOADTEST_USER_PASSWORD:LoadTestPassword123!}
+  rate-limit:
+    max-keys: 100000
+    login:
+      max-requests: 100000
+      window-seconds: 60
+    login-email:
+      max-requests: 100000
+      window-seconds: 60
+    register:
+      max-requests: 100000
+      window-seconds: 60
+    hold:
+      max-requests: 100000
+      window-seconds: 60
+    confirm:
+      max-requests: 100000
+      window-seconds: 60

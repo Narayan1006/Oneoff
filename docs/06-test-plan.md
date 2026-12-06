@@ -47,7 +47,7 @@
 | **NFR-4** | Unit / Boot | `StartupConfigTest.failsWithoutJwtSecret` | Spring Boot Test / CI |
 | **NFR-5** | Integration | `AuthAndSecurityIT.rateLimitOnLoginAndRegisterReturns429WithRetryAfter` | Testcontainers / CI |
 | **NFR-6** | Integration | `AuthAndSecurityIT.loginGenericErrorAndAccessMeAndNoSecretsLogged` | Testcontainers / CI |
-| **NFR-7** | Load | `k6/claim-load.js` (p95 latency under load) | k6 against Docker Compose |
+| **NFR-7** | Load | `perf/scenario1-burst.js`, `perf/scenario2-read.js`, `perf/scenario3-mixed.js` (`docs/perf/REPORT.md`) | Docker Compose `perf` profile |
 | **NFR-8** | CI Pipeline | `.github/workflows/ci.yml` runs full suite with no external API keys | GitHub Actions |
 
 ---
@@ -58,7 +58,8 @@
 
 ---
 
-## 4. k6 Load Test Plan (`k6/claim-load.js`)
-- **Scenario 1 (Hot Drop Spike)**: `100` virtual users simultaneously `POST /api/components/{id}/claim` on 1 `AVAILABLE` component -> assert **exactly 1** succeeds (`201`/`200`) and 99 return `409`.
-- **Scenario 2 (Sustained Browse & Preview)**: `50` virtual users for `2 minutes` hitting `GET /api/components` and `GET /api/components/{id}/preview`.
-- **Metrics to Report**: `http_req_duration` (report **p95 only from real runs**, `[ADD_METRIC]` until measured), `http_req_failed` (excluding expected 409 conflict responses), and `checks` pass rate.
+## 4. k6 Load Test Plan (`perf/*.js`)
+- **Scenario 1 (`perf/scenario1-burst.js`)**: `100` virtual users simultaneously `POST /api/components/{id}/holds` on 1 `AVAILABLE` component -> assert **exactly 1** `201` and 99 `409`/`503`.
+- **Scenario 2 (`perf/scenario2-read.js`)**: `50` virtual users for `2 minutes` on `GET /api/components` and `GET /api/components/{id}/preview`.
+- **Scenario 3 (`perf/scenario3-mixed.js`)**: `50` virtual users for `2 minutes` across 20 components (`hold`, `confirm`, `cancel`) followed by `perf/check-invariants.sql`.
+- **Measured Results**: Recorded in [docs/perf/REPORT.md](file:///c:/projects/Oneoff/Oneoff/docs/perf/REPORT.md) (`docs/perf/raw/*.json`).

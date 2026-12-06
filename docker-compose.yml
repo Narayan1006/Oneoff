@@ -32,10 +32,28 @@ services:
       STORAGE_PUBLIC_PREVIEW_ROOT: /data/public-previews
       WATERMARK_TEXT: ${WATERMARK_TEXT:-ONEOFF PREVIEW}
       WATERMARK_OPACITY: ${WATERMARK_OPACITY:-0.35}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      LOADTEST_ENABLED: ${LOADTEST_ENABLED:-false}
     ports:
       - "8080:8080"
     volumes:
       - oneoff_storage:/data
+
+  k6:
+    image: grafana/k6:latest
+    profiles: ["perf"]
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      BASE_URL: http://backend:8080
+      K6_SCRIPT: ${K6_SCRIPT:-/scripts/scenario1-burst.js}
+      K6_OUT_FILE: ${K6_OUT_FILE:-/results/summary.json}
+    volumes:
+      - ./perf:/scripts:ro
+      - ./docs/perf/raw:/results
+    entrypoint: ["k6", "run"]
+    command: ["/scripts/scenario1-burst.js"]
 
 volumes:
   pgdata:

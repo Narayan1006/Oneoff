@@ -1,0 +1,25 @@
+name: Manual Performance Test (k6)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  k6-perf:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Scenario 1 (Burst) via Docker Compose perf profile
+        env:
+          POSTGRES_PASSWORD: perf-ci-db-password
+          JWT_SECRET: perf-ci-jwt-secret-key-at-least-32-chars
+          ADMIN_PASSWORD: PerfCiAdminPassword123!
+          SPRING_PROFILES_ACTIVE: loadtest
+          LOADTEST_ENABLED: 'true'
+          RUN_NAME: ci-scenario1
+        run: |
+          docker compose up --build -d postgres backend
+          sleep 20
+          docker compose --profile perf run --rm -e RUN_NAME=ci-scenario1 k6 /scripts/scenario1-burst.js
+          docker compose down -v
