@@ -1,5 +1,9 @@
 export type Role = 'MEMBER' | 'ADMIN';
 
+export type ComponentStatus = 'UPCOMING' | 'AVAILABLE' | 'HELD' | 'ACQUIRED';
+
+export type ComponentCategory = 'navbar' | 'footer' | 'hero' | 'card' | 'form' | 'other';
+
 export interface RegisterRequest {
   email: string;
   handle: string;
@@ -29,6 +33,39 @@ export interface MeResponse {
   id: string;
   handle: string;
   role: Role;
+}
+
+export interface ComponentSummary {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  category: ComponentCategory;
+  status: ComponentStatus;
+  dropAt: string | null;
+  countdownSeconds: number | null;
+  acquiredBy: string | null;
+  previewUrl: string;
+  createdAt: string;
+}
+
+export interface ComponentPage {
+  content: ComponentSummary[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface QuotaResponse {
+  used: number;
+  limit: number;
+  nextSlotOpensAt: string | null;
+  activeHold: {
+    claimId: string;
+    componentId: string;
+    expiresAt: string;
+  } | null;
 }
 
 export interface ApiErrorBody {

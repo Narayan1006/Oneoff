@@ -12,13 +12,13 @@ class LoadTestProfileGuardTest {
     void loadtestProfileRefusesToStartWithoutExplicitOptIn() {
         LoadTestSeedConfig disabled = new LoadTestSeedConfig(
             false, 100, 25, "LoadTestPassword123!",
-            null, null, null, null, null, null, Clock.systemUTC()
+            null, null, null, null, null, null, null, Clock.systemUTC()
         );
         assertThrows(IllegalStateException.class, disabled::verifyExplicitOptIn);
 
         LoadTestSeedConfig enabled = new LoadTestSeedConfig(
             true, 100, 25, "LoadTestPassword123!",
-            null, null, null, null, null, null, Clock.systemUTC()
+            null, null, null, null, null, null, null, Clock.systemUTC()
         );
         assertDoesNotThrow(enabled::verifyExplicitOptIn);
     }

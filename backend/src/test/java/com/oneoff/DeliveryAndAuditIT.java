@@ -364,7 +364,7 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void largeNearCapZipStreamsCleanly() throws Exception {
+    void largeNearCapZipStreamsWithMatchingContentLength() throws Exception {
         // 3 files x ~750KB = ~2.25MB uncompressed (under 1MB per entry, 5MB total, and 50:1 compression ratio caps)
         byte[] largeZip = buildZip(Map.of(
             "Part1.jsx", randomJsPayload(42, 750_000),
@@ -430,6 +430,33 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
                 .param("licenseId", delivery.getLicenseId().toString())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void orphanDeliveryFilesOlderThanGracePeriodAreCleanedUpWhileReferencedAndFreshFilesAreKept(
+        @Autowired com.oneoff.service.DeliveryService deliveryService
+    ) throws Exception {
+        Component comp = createAcquiredComponent("Orphan Guard Card", owner, defaultValidZip());
+        performDownload(get("/api/me/components/" + comp.getId() + "/download")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken));
+        Delivery delivery = deliveryRepository.findByComponentId(comp.getId()).orElseThrow();
+
+        java.nio.file.Path privateRoot = storageService.getPrivateRoot();
+        java.nio.file.Path oldOrphan = privateRoot.resolve("orphan-old-" + UUID.randomUUID() + ".zip");
+        java.nio.file.Path freshOrphan = privateRoot.resolve("orphan-fresh-" + UUID.randomUUID() + ".zip");
+        java.nio.file.Files.writeString(oldOrphan, "stale");
+        java.nio.file.Files.writeString(freshOrphan, "fresh");
+        java.nio.file.Files.setLastModifiedTime(
+            oldOrphan,
+            java.nio.file.attribute.FileTime.from(Instant.now().minusSeconds(7200))
+        );
+
+        int removed = deliveryService.cleanupOrphanDeliveryFiles(3600);
+        assertThat(removed).isGreaterThanOrEqualTo(1);
+        assertThat(java.nio.file.Files.exists(oldOrphan)).isFalse();
+        assertThat(java.nio.file.Files.exists(freshOrphan)).isTrue();
+        assertThat(java.nio.file.Files.exists(privateRoot.resolve(delivery.getFilePath()))).isTrue();
+        assertThat(java.nio.file.Files.exists(privateRoot.resolve(comp.getSourceZipPath()))).isTrue();
     }
 
     private void runParallelDownloadRace(int threads) throws Exception {

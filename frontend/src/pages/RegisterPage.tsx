@@ -37,7 +37,7 @@ export function RegisterPage() {
       navigate('/', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 429 && err.retryAfterSeconds) {
+        if ((err.status === 429 || err.status === 503) && err.retryAfterSeconds) {
           setError(`${err.message} Retry in ${err.retryAfterSeconds}s.`);
         } else {
           setError(err.message);

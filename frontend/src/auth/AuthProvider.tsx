@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { apiClient, browserTokenStore, type ApiClient, type TokenStore } from '../api/client';
+import { apiClient, inMemoryTokenStore, type ApiClient, type TokenStore } from '../api/client';
 import type { LoginRequest, MeResponse, RegisterRequest } from '../api/types';
 import { AuthContext } from './authContext';
 
@@ -12,7 +12,7 @@ interface AuthProviderProps {
 export function AuthProvider({
   children,
   client = apiClient,
-  tokenStore = browserTokenStore,
+  tokenStore = inMemoryTokenStore,
 }: AuthProviderProps) {
   const [user, setUser] = useState<MeResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(tokenStore.getAccessToken()));

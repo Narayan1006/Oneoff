@@ -7,8 +7,10 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,7 +33,13 @@ public class LoadTestController {
 
     @PostMapping("/replenish")
     @PreAuthorize("hasRole('ADMIN')")
-    public List<UUID> replenish() throws IOException {
-        return seedConfig.replenishAvailable(25);
+    public List<UUID> replenish(@RequestParam(name = "count", defaultValue = "25") int count) throws IOException {
+        return seedConfig.replenishAvailable(count);
+    }
+
+    @GetMapping("/tokens")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<String> tokens(@RequestParam(name = "count", defaultValue = "4000") int count) {
+        return seedConfig.issueMemberTokens(count);
     }
 }

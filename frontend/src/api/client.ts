@@ -1,7 +1,13 @@
+import { syncServerOffsetFromDateHeader } from './serverTime';
 import type {
   ApiErrorBody,
+  ComponentCategory,
+  ComponentPage,
+  ComponentStatus,
+  ComponentSummary,
   LoginRequest,
   MeResponse,
+  QuotaResponse,
   RegisterRequest,
   RegisterResponse,
   TokenResponse,
@@ -36,34 +42,33 @@ export interface TokenStore {
   clear(): void;
 }
 
-const STORAGE_KEY = 'oneoff_tokens';
+/**
+ * Pure in-memory token store. Never writes access or refresh tokens to
+ * localStorage or sessionStorage.
+ */
+export function createInMemoryTokenStore(initial?: TokenResponse): TokenStore {
+  let current: TokenResponse | null = initial ?? null;
+  return {
+    getAccessToken: () => current?.accessToken ?? null,
+    getRefreshToken: () => current?.refreshToken ?? null,
+    setTokens: (tokens) => {
+      current = tokens;
+    },
+    clear: () => {
+      current = null;
+    },
+  };
+}
 
-export const browserTokenStore: TokenStore = {
-  getAccessToken() {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      return (JSON.parse(raw) as Partial<TokenResponse>).accessToken ?? null;
-    } catch {
-      return null;
-    }
-  },
-  getRefreshToken() {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
-      return (JSON.parse(raw) as Partial<TokenResponse>).refreshToken ?? null;
-    } catch {
-      return null;
-    }
-  },
-  setTokens(tokens: TokenResponse) {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tokens));
-  },
-  clear() {
-    window.localStorage.removeItem(STORAGE_KEY);
-  },
-};
+export const inMemoryTokenStore: TokenStore = createInMemoryTokenStore();
+
+export interface ListComponentsParams {
+  status?: ComponentStatus | '';
+  category?: ComponentCategory | '';
+  page?: number;
+  size?: number;
+  signal?: AbortSignal;
+}
 
 export class ApiClient {
   private readonly baseUrl: string;
@@ -73,12 +78,19 @@ export class ApiClient {
 
   constructor(
     baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '',
-    tokenStore: TokenStore = browserTokenStore,
+    tokenStore: TokenStore = inMemoryTokenStore,
     fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args),
   ) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.tokenStore = tokenStore;
     this.fetchImpl = fetchImpl;
+  }
+
+  getPreviewUrl(previewPathOrUrl: string): string {
+    if (previewPathOrUrl.startsWith('http://') || previewPathOrUrl.startsWith('https://')) {
+      return previewPathOrUrl;
+    }
+    return `${this.baseUrl}${previewPathOrUrl}`;
   }
 
   async request<T>(
@@ -101,6 +113,7 @@ export class ApiClient {
       ...init,
       headers,
     });
+    syncServerOffsetFromDateHeader(res.headers.get('Date'));
 
     if (res.status === 401 && !options.skipAuth && options.retryOn401 !== false) {
       const refreshedAccess = await this.tryRefreshSingleFlight();
@@ -114,6 +127,7 @@ export class ApiClient {
           ...init,
           headers: retryHeaders,
         });
+        syncServerOffsetFromDateHeader(retryRes.headers.get('Date'));
         return this.parseResponse<T>(retryRes);
       }
     }
@@ -137,6 +151,7 @@ export class ApiClient {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
         });
+        syncServerOffsetFromDateHeader(res.headers.get('Date'));
         if (!res.ok) {
           this.tokenStore.clear();
           return null;
@@ -217,8 +232,34 @@ export class ApiClient {
     }
   }
 
-  me(): Promise<MeResponse> {
-    return this.request<MeResponse>('/api/me');
+  me(signal?: AbortSignal): Promise<MeResponse> {
+    return this.request<MeResponse>('/api/me', { signal });
+  }
+
+  listComponents(params: ListComponentsParams = {}): Promise<ComponentPage> {
+    const search = new URLSearchParams();
+    if (params.status) search.set('status', params.status);
+    if (params.category) search.set('category', params.category);
+    if (typeof params.page === 'number') search.set('page', String(params.page));
+    if (typeof params.size === 'number') search.set('size', String(Math.min(50, Math.max(1, params.size))));
+    const qs = search.toString();
+    return this.request<ComponentPage>(
+      `/api/components${qs ? `?${qs}` : ''}`,
+      { signal: params.signal },
+      { skipAuth: true, retryOn401: false },
+    );
+  }
+
+  getComponent(id: string, signal?: AbortSignal): Promise<ComponentSummary> {
+    return this.request<ComponentSummary>(
+      `/api/components/${encodeURIComponent(id)}`,
+      { signal },
+      { skipAuth: true, retryOn401: false },
+    );
+  }
+
+  getMyQuota(signal?: AbortSignal): Promise<QuotaResponse> {
+    return this.request<QuotaResponse>('/api/me/quota', { signal });
   }
 }
 

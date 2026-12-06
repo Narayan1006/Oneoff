@@ -27,7 +27,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       STORAGE_PRIVATE_ROOT: /data/private
       STORAGE_PUBLIC_PREVIEW_ROOT: /data/public-previews
       WATERMARK_TEXT: ${WATERMARK_TEXT:-ONEOFF PREVIEW}
@@ -38,6 +38,16 @@ services:
       - "8080:8080"
     volumes:
       - oneoff_storage:/data
+
+  frontend:
+    build:
+      context: ./frontend
+    profiles: ["web", "dev"]
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
 
   k6:
     image: grafana/k6:2.4.0

@@ -17,4 +17,6 @@ public interface DeliveryRepository extends JpaRepository<Delivery, UUID> {
     List<Delivery> findAllBySha256(String sha256);
 
     List<Delivery> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
+
+    boolean existsByFilePath(String filePath);
 }

@@ -451,6 +451,41 @@ public class DeliveryService {
         );
     }
 
+    /**
+     * Deletes unreferenced .zip / .zip.tmp files in privateRoot older than {@code gracePeriodSeconds}.
+     * Recovers from crashes that occurred after writing a delivery zip but before the DB insert committed.
+     */
+    @Transactional(readOnly = true)
+    public int cleanupOrphanDeliveryFiles(long gracePeriodSeconds) {
+        Instant cutoff = Instant.now(clock).minusSeconds(gracePeriodSeconds);
+        int deleted = 0;
+        try (var stream = Files.list(storageService.getPrivateRoot())) {
+            for (Path file : stream.toList()) {
+                if (!Files.isRegularFile(file)) {
+                    continue;
+                }
+                String name = file.getFileName().toString();
+                if (!name.endsWith(".zip") && !name.endsWith(".zip.tmp")) {
+                    continue;
+                }
+                Instant modified = Files.getLastModifiedTime(file).toInstant();
+                if (!modified.isBefore(cutoff)) {
+                    continue;
+                }
+                if (name.endsWith(".zip")
+                    && (componentRepository.existsBySourceZipPath(name) || deliveryRepository.existsByFilePath(name))) {
+                    continue;
+                }
+                if (Files.deleteIfExists(file)) {
+                    deleted++;
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Failed to scan privateRoot for orphan delivery files", e);
+        }
+        return deleted;
+    }
+
     private String computeFileSha256(Path file) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

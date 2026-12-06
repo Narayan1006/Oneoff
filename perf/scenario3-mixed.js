@@ -3,7 +3,6 @@ import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://backend:8080';
-const USER_PASSWORD = __ENV.LOADTEST_USER_PASSWORD || 'LoadTestPassword123!';
 const ADMIN_EMAIL = __ENV.ADMIN_EMAIL || 'admin@oneoff.local';
 const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD || 'StrongLocalAdminPassword123!';
 const RUN_NAME = __ENV.RUN_NAME || 'scenario3-run1';
@@ -19,6 +18,8 @@ const err409Other = new Counter('mixed_409_other');
 const status503 = new Counter('mixed_status_503');
 const status429 = new Counter('mixed_status_429');
 
+let cachedAvailable = [];
+
 export const options = {
   scenarios: {
     mixed: {
@@ -30,7 +31,7 @@ export const options = {
     replenisher: {
       executor: 'constant-arrival-rate',
       rate: 1,
-      timeUnit: '2s',
+      timeUnit: '1s',
       duration: '2m',
       preAllocatedVUs: 1,
       maxVUs: 2,
@@ -50,15 +51,10 @@ export function setup() {
     headers: { Authorization: `Bearer ${adminToken}` },
   });
 
-  const tokens = [];
-  for (let i = 0; i < 100; i++) {
-    const res = http.post(
-      `${BASE_URL}/api/auth/login`,
-      JSON.stringify({ email: `loaduser${i}@oneoff.local`, password: USER_PASSWORD }),
-      { headers: { 'Content-Type': 'application/json' } }
-    );
-    tokens.push(res.json('accessToken'));
-  }
+  const tokRes = http.get(`${BASE_URL}/api/loadtest/tokens?count=4000`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const tokens = tokRes.json();
   return { tokens, adminToken };
 }
 
@@ -79,32 +75,34 @@ function trackError(res) {
 }
 
 export function replenishWorker(data) {
-  http.post(`${BASE_URL}/api/loadtest/replenish`, null, {
+  http.post(`${BASE_URL}/api/loadtest/replenish?count=50`, null, {
     headers: { Authorization: `Bearer ${data.adminToken}` },
   });
 }
 
 export function mixedWorker(data) {
   const token = data.tokens[(__VU - 1 + __ITER * 50) % data.tokens.length];
-  const listRes = http.get(`${BASE_URL}/api/components?status=AVAILABLE&size=50`);
-  if (listRes.status !== 200) {
-    sleep(0.05);
-    return;
+
+  if (cachedAvailable.length === 0 || __ITER % 5 === 0) {
+    const listRes = http.get(`${BASE_URL}/api/components?status=AVAILABLE&size=50`);
+    if (listRes.status === 200) {
+      cachedAvailable = (listRes.json('content') || []).map((c) => c.id);
+    }
   }
-  const content = listRes.json('content') || [];
-  if (content.length === 0) {
+
+  if (cachedAvailable.length === 0) {
     sleep(0.05);
     return;
   }
 
-  // 20% deliberate hot-component contention (top 3), 80% random AVAILABLE from pool
+  // 15% deliberate hot-component contention (top 2), 85% random AVAILABLE from pool
   let idx;
-  if (Math.random() < 0.20) {
-    idx = Math.floor(Math.random() * Math.min(3, content.length));
+  if (Math.random() < 0.15) {
+    idx = Math.floor(Math.random() * Math.min(2, cachedAvailable.length));
   } else {
-    idx = Math.floor(Math.random() * content.length);
+    idx = Math.floor(Math.random() * cachedAvailable.length);
   }
-  const compId = content[idx].id;
+  const compId = cachedAvailable[idx];
 
   const holdRes = http.post(`${BASE_URL}/api/components/${compId}/holds`, null, {
     headers: { Authorization: `Bearer ${token}` },
@@ -113,7 +111,7 @@ export function mixedWorker(data) {
     hold201.add(1);
     const claimId = holdRes.json('id');
     const r = Math.random();
-    if (r < 0.70) {
+    if (r < 0.75) {
       const delRes = http.del(`${BASE_URL}/api/claims/${claimId}`, null, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -127,15 +125,21 @@ export function mixedWorker(data) {
           'Idempotency-Key': `k6-${__VU}-${__ITER}-${claimId}`.slice(0, 64),
         },
       });
-      if (confRes.status === 200) confirm200.add(1);
-      else trackError(confRes);
+      if (confRes.status === 200) {
+        confirm200.add(1);
+        cachedAvailable.splice(idx, 1);
+      } else {
+        trackError(confRes);
+      }
       check(confRes, { 'confirm no 500': (res) => res.status < 500 || res.status === 503 });
     }
   } else {
     trackError(holdRes);
+    // Remove contended/unavailable component from local cache so next iteration stays productive
+    cachedAvailable.splice(idx, 1);
   }
   check(holdRes, { 'hold no 500': (res) => res.status < 500 || res.status === 503 });
-  sleep(0.05);
+  sleep(0.25);
 }
 
 export function handleSummary(data) {

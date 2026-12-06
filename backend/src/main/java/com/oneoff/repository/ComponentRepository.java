@@ -58,6 +58,8 @@ public interface ComponentRepository extends JpaRepository<Component, UUID> {
 
     List<Component> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
 
+    boolean existsBySourceZipPath(String sourceZipPath);
+
     long countByDropAt(Instant dropAt);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

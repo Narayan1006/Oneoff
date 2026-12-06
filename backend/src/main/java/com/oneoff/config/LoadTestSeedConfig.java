@@ -9,6 +9,7 @@ import com.oneoff.repository.ClaimRepository;
 import com.oneoff.repository.ComponentRepository;
 import com.oneoff.repository.IdempotencyKeyRepository;
 import com.oneoff.repository.UserRepository;
+import com.oneoff.security.JwtService;
 import com.oneoff.storage.StorageService;
 import jakarta.annotation.PostConstruct;
 import java.awt.Color;
@@ -49,6 +50,7 @@ public class LoadTestSeedConfig implements ApplicationRunner {
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final StorageService storageService;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
     private final Clock clock;
 
     public LoadTestSeedConfig(
@@ -62,6 +64,7 @@ public class LoadTestSeedConfig implements ApplicationRunner {
         IdempotencyKeyRepository idempotencyKeyRepository,
         StorageService storageService,
         PasswordEncoder passwordEncoder,
+        JwtService jwtService,
         Clock clock
     ) {
         this.loadtestEnabled = loadtestEnabled;
@@ -74,6 +77,7 @@ public class LoadTestSeedConfig implements ApplicationRunner {
         this.idempotencyKeyRepository = idempotencyKeyRepository;
         this.storageService = storageService;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
         this.clock = clock;
     }
 
@@ -96,10 +100,13 @@ public class LoadTestSeedConfig implements ApplicationRunner {
 
         String encodedPw = passwordEncoder.encode(userPassword);
         Instant now = clock.instant();
+        var existingEmails = userRepository.findAll().stream()
+            .map(u -> u.getEmail().toLowerCase())
+            .collect(java.util.stream.Collectors.toSet());
         List<User> toSave = new ArrayList<>();
         for (int i = 0; i < userCount; i++) {
             String email = "loaduser" + i + "@oneoff.local";
-            if (!userRepository.existsByEmailIgnoreCase(email)) {
+            if (!existingEmails.contains(email)) {
                 toSave.add(new User(UUID.randomUUID(), email, "loaduser" + i, encodedPw, Role.MEMBER, now));
             }
         }
@@ -110,6 +117,14 @@ public class LoadTestSeedConfig implements ApplicationRunner {
         byte[] sampleJpeg = createSampleJpeg();
         saveAvailableBatch(componentCount, sampleJpeg, now);
         log.info("LOADTEST profile seeded {} users and {} AVAILABLE components", userCount, componentCount);
+    }
+
+    public List<String> issueMemberTokens(int limit) {
+        return userRepository.findAll().stream()
+            .filter(u -> u.getRole() == Role.MEMBER && u.getEmail().startsWith("loaduser"))
+            .limit(limit)
+            .map(jwtService::generateAccessToken)
+            .toList();
     }
 
     public List<UUID> replenishAvailable(int count) throws IOException {

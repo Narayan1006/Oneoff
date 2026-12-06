@@ -2,24 +2,17 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiClient, ApiError, type TokenStore } from './api/client';
-import type { TokenResponse } from './api/types';
+import { ApiClient, ApiError, createInMemoryTokenStore } from './api/client';
+import { IdempotencyAttemptManager } from './api/idempotency';
+import {
+  formatCountdown,
+  getCurrentServerOffsetMs,
+  getServerNowMs,
+  resetServerOffsetForTests,
+  syncServerOffsetFromDateHeader,
+} from './api/serverTime';
 import { AppRoutes } from './App';
 import { AuthProvider } from './auth/AuthProvider';
-
-function createMemoryTokenStore(initial?: TokenResponse): TokenStore {
-  let current: TokenResponse | null = initial ?? null;
-  return {
-    getAccessToken: () => current?.accessToken ?? null,
-    getRefreshToken: () => current?.refreshToken ?? null,
-    setTokens: (tokens) => {
-      current = tokens;
-    },
-    clear: () => {
-      current = null;
-    },
-  };
-}
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -28,8 +21,8 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
   });
 }
 
-describe('Auth screens and ApiClient', () => {
-  it('logs in and displays authenticated handle', async () => {
+describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
+  it('logs in, displays handle, logs out, and never writes tokens to localStorage or sessionStorage', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -40,11 +33,11 @@ describe('Auth screens and ApiClient', () => {
           expiresInSeconds: 900,
         }),
       )
-      .mockResolvedValueOnce(
-        jsonResponse({ id: 'u1', handle: 'narayan_dev', role: 'MEMBER' }),
-      );
+      .mockResolvedValueOnce(jsonResponse({ id: 'u1', handle: 'narayan_dev', role: 'MEMBER' }))
+      .mockResolvedValueOnce(jsonResponse({ content: [], page: 0, size: 24, totalElements: 0, totalPages: 0 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
 
-    const store = createMemoryTokenStore();
+    const store = createInMemoryTokenStore();
     const client = new ApiClient('', store, fetchMock);
 
     render(
@@ -59,19 +52,25 @@ describe('Auth screens and ApiClient', () => {
     await user.type(screen.getByLabelText(/password/i), 'StrongPass123!');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
-    expect(await screen.findByText(/Welcome, @narayan_dev/i)).toBeInTheDocument();
+    expect(await screen.findByText('@narayan_dev')).toBeInTheDocument();
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: /sign out/i }));
+    await waitFor(() => expect(screen.queryByText('@narayan_dev')).not.toBeInTheDocument());
+    expect(store.getAccessToken()).toBeNull();
   });
 
-  it('shows rate-limit retry message on 429 login', async () => {
+  it('shows Retry-After message on 429 and 503 responses', async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
-      jsonResponse(
-        { code: 'RATE_LIMITED', message: 'Too many requests.' },
-        429,
-        { 'Retry-After': '42' },
-      ),
-    );
-    const store = createMemoryTokenStore();
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({ code: 'RATE_LIMITED', message: 'Too many requests.' }, 429, { 'Retry-After': '42' }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ code: 'LOCK_CONTENTION', message: 'Busy.' }, 503, { 'Retry-After': '3' }),
+      );
+    const store = createInMemoryTokenStore();
     const client = new ApiClient('', store, fetchMock);
 
     render(
@@ -85,14 +84,16 @@ describe('Auth screens and ApiClient', () => {
     await user.type(screen.getByLabelText(/email/i), 'narayan@example.com');
     await user.type(screen.getByLabelText(/password/i), 'StrongPass123!');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
-
     expect(await screen.findByRole('alert')).toHaveTextContent(/Retry in 42s/i);
+
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Retry in 3s/i);
   });
 
-  it('validates register password length client-side before calling API', async () => {
+  it('validates register handle and password length client-side before calling API', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>();
-    const store = createMemoryTokenStore();
+    const store = createInMemoryTokenStore();
     const client = new ApiClient('', store, fetchMock);
 
     render(
@@ -113,7 +114,7 @@ describe('Auth screens and ApiClient', () => {
   });
 
   it('deduplicates concurrent 401 refreshes in ApiClient and retries once', async () => {
-    const store = createMemoryTokenStore({
+    const store = createInMemoryTokenStore({
       accessToken: 'expired-acc',
       refreshToken: 'valid-ref',
       tokenType: 'Bearer',
@@ -148,8 +149,8 @@ describe('Auth screens and ApiClient', () => {
     expect(store.getAccessToken()).toBe('fresh-acc');
   });
 
-  it('throws ApiError and clears tokens when refresh fails', async () => {
-    const store = createMemoryTokenStore({
+  it('clears tokens and rejects when refresh fails', async () => {
+    const store = createInMemoryTokenStore({
       accessToken: 'expired-acc',
       refreshToken: 'bad-ref',
       tokenType: 'Bearer',
@@ -166,5 +167,36 @@ describe('Auth screens and ApiClient', () => {
     const client = new ApiClient('', store, fetchMock);
     await expect(client.me()).rejects.toBeInstanceOf(ApiError);
     await waitFor(() => expect(store.getAccessToken()).toBeNull());
+  });
+
+  it('reuses Idempotency-Key on retry of same attempt and issues new key for new attempt', () => {
+    const manager = new IdempotencyAttemptManager();
+    const k1 = manager.getKeyForAttempt('confirm-claim-1');
+    const k1Retry = manager.getKeyForAttempt('confirm-claim-1');
+    const k2 = manager.getKeyForAttempt('confirm-claim-2');
+
+    expect(k1).toBe(k1Retry);
+    expect(k2).not.toBe(k1);
+
+    manager.clearAttempt('confirm-claim-1');
+    const k1New = manager.getKeyForAttempt('confirm-claim-1');
+    expect(k1New).not.toBe(k1);
+  });
+
+  it('syncs server time offset from Date header and formats countdown stopping at zero', () => {
+    resetServerOffsetForTests();
+    const clientNow = Date.parse('2026-12-06T12:00:00Z');
+    const serverDate = 'Sun, 06 Dec 2026 12:00:30 GMT'; // server is 30s ahead
+    syncServerOffsetFromDateHeader(serverDate, clientNow);
+
+    expect(getCurrentServerOffsetMs()).toBe(30_000);
+    const serverNow = getServerNowMs(getCurrentServerOffsetMs(), clientNow);
+    const countdown = formatCountdown('2026-12-06T12:01:00Z', serverNow);
+    expect(countdown.label).toBe('00:00:30');
+    expect(countdown.isExpired).toBe(false);
+
+    const expired = formatCountdown('2026-12-06T12:00:10Z', serverNow);
+    expect(expired.label).toBe('00:00:00');
+    expect(expired.isExpired).toBe(true);
   });
 });

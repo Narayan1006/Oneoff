@@ -2,8 +2,8 @@
 oneoff:
   loadtest:
     enabled: ${LOADTEST_ENABLED:false}
-    user-count: 100
-    component-count: 100
+    user-count: 4000
+    component-count: 200
     user-password: ${LOADTEST_USER_PASSWORD:LoadTestPassword123!}
   claims:
     hold-ttl-seconds: 5

@@ -69,6 +69,8 @@ class DropSchedulingIT extends AbstractIntegrationTest {
     @BeforeEach
     void resetState() {
         clock.setInstant(Instant.parse("2026-12-06T10:00:00Z"));
+        jdbcTemplate.execute("DELETE FROM downloads");
+        jdbcTemplate.execute("DELETE FROM deliveries");
         jdbcTemplate.execute("DELETE FROM idempotency_keys");
         jdbcTemplate.execute("DELETE FROM claims");
         componentRepository.deleteAll();
