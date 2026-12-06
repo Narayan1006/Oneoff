@@ -1,0 +1,12 @@
+spring:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+oneoff:
+  security:
+    jwt-secret: test-jwt-secret-key-with-at-least-32-characters
