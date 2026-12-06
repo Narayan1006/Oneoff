@@ -9,6 +9,7 @@ import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HexFormat;
@@ -29,19 +30,22 @@ public class JwtService {
     private final SecretKey signingKey;
     private final long accessTtlSeconds;
     private final long refreshTtlSeconds;
+    private final Clock clock;
 
     public JwtService(
         @Value("${oneoff.security.jwt-secret}") String jwtSecret,
         @Value("${oneoff.security.jwt-access-ttl-seconds:900}") long accessTtlSeconds,
-        @Value("${oneoff.security.jwt-refresh-ttl-seconds:604800}") long refreshTtlSeconds
+        @Value("${oneoff.security.jwt-refresh-ttl-seconds:604800}") long refreshTtlSeconds,
+        Clock clock
     ) {
         this.signingKey = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         this.accessTtlSeconds = accessTtlSeconds;
         this.refreshTtlSeconds = refreshTtlSeconds;
+        this.clock = clock;
     }
 
     public String generateAccessToken(User user) {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         return Jwts.builder()
             .subject(user.getId().toString())
             .claim(CLAIM_TYPE, TYPE_ACCESS)
@@ -54,7 +58,7 @@ public class JwtService {
     }
 
     public String generateRefreshToken(User user) {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         return Jwts.builder()
             .id(UUID.randomUUID().toString())
             .subject(user.getId().toString())
@@ -67,6 +71,7 @@ public class JwtService {
 
     public Claims parseAndValidate(String token) throws JwtException {
         return Jwts.parser()
+            .clock(() -> Date.from(clock.instant()))
             .verifyWith(signingKey)
             .build()
             .parseSignedClaims(token)

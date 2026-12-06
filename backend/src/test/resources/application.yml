@@ -44,3 +44,8 @@ oneoff:
   watermark:
     text: ONEOFF TEST
     opacity: 0.35
+  drops:
+    per-day: 2
+    time-local: "20:00"
+    zone-id: Asia/Kolkata
+    scheduler-interval-ms: 30000

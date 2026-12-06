@@ -3,6 +3,7 @@ package com.oneoff.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.oneoff.security.RateLimitService;
+import java.time.Clock;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -12,7 +13,7 @@ class AuthControllerTest {
     void clientIpHonorsXForwardedForOnlyFromTrustedProxy() {
         AuthController controller = new AuthController(
             null,
-            new RateLimitService(),
+            new RateLimitService(Clock.systemUTC()),
             10, 60, 5, 60, 5, 60,
             "10.0.0.100"
         );

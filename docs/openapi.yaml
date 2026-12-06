@@ -63,9 +63,35 @@ paths:
         '401': { description: Unauthorized }
         '403': { description: Forbidden (ADMIN only) }
         '413': { description: Payload too large }
+  /api/admin/components/{id}/schedule:
+    put:
+      summary: Schedule or reschedule an UPCOMING component's UTC dropAt
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Scheduled component }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden (ADMIN only) }
+        '409': { description: Component is not UPCOMING }
+        '422': { description: dropAt must be in the future }
+  /api/admin/schedule:
+    get:
+      summary: List upcoming scheduled drops ordered by dropAt
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Upcoming schedule }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /api/admin/schedule/auto-assign:
+    post:
+      summary: Spread unscheduled UPCOMING components across configured daily slots
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Auto-scheduled components }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
   /api/components:
     get:
-      summary: List public component metadata and preview URLs
+      summary: List public component metadata and preview URLs (supports status & category filters, max size 50)
       responses:
         '200': { description: Paginated public components }
   /api/components/{id}:

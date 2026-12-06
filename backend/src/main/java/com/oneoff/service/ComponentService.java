@@ -12,9 +12,15 @@ import com.oneoff.storage.ZipValidator.InvalidUploadException;
 import com.oneoff.storage.ZipValidator.ValidatedZip;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -28,21 +34,41 @@ public class ComponentService {
         public ResourceNotFoundException(String message) { super(message); }
     }
 
+    public static class StateConflictException extends RuntimeException {
+        public StateConflictException(String message) { super(message); }
+    }
+
+    public static class InvalidScheduleException extends RuntimeException {
+        public InvalidScheduleException(String message) { super(message); }
+    }
+
     private final ComponentRepository componentRepository;
     private final ZipValidator zipValidator;
     private final ImagePreviewProcessor imagePreviewProcessor;
     private final StorageService storageService;
+    private final Clock clock;
+    private final int dropsPerDay;
+    private final LocalTime dropLocalTime;
+    private final ZoneId dropZoneId;
 
     public ComponentService(
         ComponentRepository componentRepository,
         ZipValidator zipValidator,
         ImagePreviewProcessor imagePreviewProcessor,
-        StorageService storageService
+        StorageService storageService,
+        Clock clock,
+        @Value("${oneoff.drops.per-day:2}") int dropsPerDay,
+        @Value("${oneoff.drops.time-local:20:00}") String dropTimeLocalStr,
+        @Value("${oneoff.drops.zone-id:Asia/Kolkata}") String dropZoneIdStr
     ) {
         this.componentRepository = componentRepository;
         this.zipValidator = zipValidator;
         this.imagePreviewProcessor = imagePreviewProcessor;
         this.storageService = storageService;
+        this.clock = clock;
+        this.dropsPerDay = dropsPerDay;
+        this.dropLocalTime = LocalTime.parse(dropTimeLocalStr);
+        this.dropZoneId = ZoneId.of(dropZoneIdStr);
     }
 
     @Transactional
@@ -61,6 +87,10 @@ public class ComponentService {
         }
         if (imageFile == null || imageFile.isEmpty()) {
             throw new InvalidUploadException("Screenshot image file is required.");
+        }
+        Instant now = clock.instant();
+        if (dropAt != null && !dropAt.isAfter(now)) {
+            throw new InvalidScheduleException("dropAt must be in the future.");
         }
 
         byte[] zipBytes;
@@ -100,7 +130,7 @@ public class ComponentService {
                 sourceKey,
                 validatedZip.sha256(),
                 adminUserId,
-                Instant.now()
+                now
             );
             return componentRepository.save(component);
         } catch (IOException ex) {
@@ -109,8 +139,8 @@ public class ComponentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<Component> listComponents(Pageable pageable) {
-        return componentRepository.findAllByOrderByCreatedAtDesc(pageable);
+    public Page<Component> listComponents(ComponentStatus status, ComponentCategory category, Pageable pageable) {
+        return componentRepository.findPublicFiltered(status, category, clock.instant(), pageable);
     }
 
     @Transactional(readOnly = true)
@@ -127,5 +157,49 @@ public class ComponentService {
         } catch (IOException | IllegalArgumentException ex) {
             throw new ResourceNotFoundException("Preview not found.");
         }
+    }
+
+    @Transactional
+    public Component scheduleComponent(UUID id, Instant dropAt) {
+        Instant now = clock.instant();
+        Component component = getComponent(id);
+        if (component.effectiveStatus(now) != ComponentStatus.UPCOMING) {
+            throw new StateConflictException("Only UPCOMING components can be scheduled or rescheduled.");
+        }
+        if (dropAt == null || !dropAt.isAfter(now)) {
+            throw new InvalidScheduleException("dropAt must be in the future.");
+        }
+        component.scheduleDrop(dropAt);
+        return componentRepository.save(component);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Component> getUpcomingSchedule() {
+        return componentRepository.findUpcomingSchedule(clock.instant());
+    }
+
+    @Transactional
+    public List<Component> autoAssignSchedule() {
+        Instant now = clock.instant();
+        List<Component> unscheduled = componentRepository.findUnscheduledUpcoming();
+        if (unscheduled.isEmpty()) {
+            return List.of();
+        }
+
+        LocalDate candidateDate = ZonedDateTime.ofInstant(now, dropZoneId).toLocalDate();
+        int idx = 0;
+        while (idx < unscheduled.size()) {
+            Instant slot = ZonedDateTime.of(candidateDate, dropLocalTime, dropZoneId).toInstant();
+            if (slot.isAfter(now)) {
+                long existing = componentRepository.countByDropAt(slot);
+                long free = Math.max(0, dropsPerDay - existing);
+                for (long s = 0; s < free && idx < unscheduled.size(); s++) {
+                    unscheduled.get(idx).scheduleDrop(slot);
+                    idx++;
+                }
+            }
+            candidateDate = candidateDate.plusDays(1);
+        }
+        return componentRepository.saveAll(unscheduled);
     }
 }

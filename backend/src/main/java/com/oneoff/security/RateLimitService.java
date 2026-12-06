@@ -1,5 +1,6 @@
 package com.oneoff.security;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Deque;
 import java.util.OptionalLong;
@@ -15,9 +16,14 @@ import org.springframework.stereotype.Service;
 public class RateLimitService {
 
     private final ConcurrentHashMap<String, Deque<Instant>> buckets = new ConcurrentHashMap<>();
+    private final Clock clock;
+
+    public RateLimitService(Clock clock) {
+        this.clock = clock;
+    }
 
     public OptionalLong tryConsume(String key, int maxRequests, long windowSeconds) {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         Instant cutoff = now.minusSeconds(windowSeconds);
         Deque<Instant> timestamps = buckets.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
 

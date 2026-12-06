@@ -9,3 +9,5 @@
 5. **Singleton Container for TestContext Caching**: Multiple `@SpringBootTest` classes with separate `@Container` fields can share a cached `ApplicationContext` while stopping the first container; using a shared `AbstractIntegrationTest` with a `static` started `@ServiceConnection` container keeps the JDBC pool valid across all `*IT` classes.
 6. **Jackson 3 Package**: Spring Boot 4.x uses Jackson 3 (`tools.jackson.databind.ObjectMapper` / `JsonNode`) instead of `com.fasterxml.jackson.databind.*`.
 7. **Java2D Fonts in Slim JRE Containers**: `eclipse-temurin:21-jre` omits `fontconfig` and system fonts; Java2D `Graphics2D.drawString(...)` requires installing `fontconfig` and `fonts-dejavu-core` in `backend/Dockerfile`.
+8. **HTTP 422 in Spring Boot 4.1**: `HttpStatus.UNPROCESSABLE_ENTITY` is deprecated in Spring Framework 7 / Boot 4.1 in favor of `HttpStatus.UNPROCESSABLE_CONTENT` (still status `422`).
+9. **YAML Sexagesimal Parsing**: Unquoted `20:00` in `application.yml` is parsed by SnakeYAML as base-60 integer `1200`; always quote time strings like `"20:00"`.

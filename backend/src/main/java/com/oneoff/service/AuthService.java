@@ -8,6 +8,7 @@ import com.oneoff.repository.UserRepository;
 import com.oneoff.security.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -35,17 +36,20 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final Clock clock;
 
     public AuthService(
         UserRepository userRepository,
         RefreshTokenRepository refreshTokenRepository,
         PasswordEncoder passwordEncoder,
-        JwtService jwtService
+        JwtService jwtService,
+        Clock clock
     ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -65,7 +69,7 @@ public class AuthService {
             normalizedUsername,
             passwordEncoder.encode(password),
             Role.MEMBER,
-            Instant.now()
+            clock.instant()
         );
         return userRepository.save(user);
     }
@@ -102,7 +106,7 @@ public class AuthService {
             log.warn("Refresh token reuse detected; revoked all refresh tokens for userId={}", stored.getUserId());
             throw new UnauthorizedException("Refresh token has been revoked.");
         }
-        if (stored.getExpiresAt().isBefore(Instant.now())) {
+        if (stored.getExpiresAt().isBefore(clock.instant())) {
             stored.revoke(null);
             refreshTokenRepository.save(stored);
             throw new UnauthorizedException("Refresh token expired.");
@@ -135,7 +139,7 @@ public class AuthService {
     private TokenPair issueTokenPair(User user, UUID familyId) {
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         RefreshToken entity = new RefreshToken(
             UUID.randomUUID(),
             user.getId(),

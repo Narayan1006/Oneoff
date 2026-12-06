@@ -3,7 +3,9 @@ package com.oneoff.api.error;
 import com.oneoff.api.AuthController.RateLimitExceededException;
 import com.oneoff.service.AuthService.DuplicateResourceException;
 import com.oneoff.service.AuthService.UnauthorizedException;
+import com.oneoff.service.ComponentService.InvalidScheduleException;
 import com.oneoff.service.ComponentService.ResourceNotFoundException;
+import com.oneoff.service.ComponentService.StateConflictException;
 import com.oneoff.storage.ZipValidator.InvalidUploadException;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
@@ -63,9 +65,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied.");
     }
 
-    @ExceptionHandler(DuplicateResourceException.class)
-    public ResponseEntity<ErrorResponse> handleConflict(DuplicateResourceException ex) {
+    @ExceptionHandler({DuplicateResourceException.class, StateConflictException.class})
+    public ResponseEntity<ErrorResponse> handleConflict(RuntimeException ex) {
         return build(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidScheduleException.class)
+    public ResponseEntity<ErrorResponse> handleUnprocessable(InvalidScheduleException ex) {
+        return build(HttpStatus.UNPROCESSABLE_CONTENT, "UNPROCESSABLE_ENTITY", ex.getMessage());
     }
 
     @ExceptionHandler(RateLimitExceededException.class)

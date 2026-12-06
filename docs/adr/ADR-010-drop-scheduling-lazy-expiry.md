@@ -4,7 +4,7 @@
 Components transition `UPCOMING -> AVAILABLE` at `drop_at`, and `HELD` claims expire after 10 minutes (`HELD -> EXPIRED`), returning the component to `AVAILABLE`.
 
 ## Decision
-Combine **Spring `@Scheduled` background jobs** (drop flip and 1-minute hold expiry) with **lazy inline checks inside claim and read transactions** (`drop_at <= now` and `expires_at <= now`).
+Combine **Spring `@Scheduled` background jobs** (`DropScheduler`, configurable interval default 30s, running an idempotent bulk `UPDATE components SET status = 'AVAILABLE' WHERE status = 'UPCOMING' AND drop_at IS NOT NULL AND drop_at <= :now`) with **lazy inline evaluation** in `Component.effectiveStatus(now)` (reused by reads, filtered list queries, and future claim transactions). All time reads use an injected `java.time.Clock` (UTC).
 
 ## Alternatives
 1. **Scheduled Job Only** — if a job runs every 60 seconds, a component could remain unclaimable for up to 59 seconds after `drop_at` or after a hold's 10-minute TTL expires.

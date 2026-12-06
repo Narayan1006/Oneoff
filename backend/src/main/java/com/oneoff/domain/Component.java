@@ -89,6 +89,24 @@ public class Component {
         this.createdAt = createdAt;
     }
 
+    public ComponentStatus effectiveStatus(Instant now) {
+        if (status == ComponentStatus.UPCOMING && dropAt != null && !dropAt.isAfter(now)) {
+            return ComponentStatus.AVAILABLE;
+        }
+        return status;
+    }
+
+    public Long countdownSeconds(Instant now) {
+        if (effectiveStatus(now) != ComponentStatus.UPCOMING || dropAt == null) {
+            return null;
+        }
+        return Math.max(0L, java.time.Duration.between(now, dropAt).getSeconds());
+    }
+
+    public void scheduleDrop(Instant dropAt) {
+        this.dropAt = dropAt;
+    }
+
     public UUID getId() { return id; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }

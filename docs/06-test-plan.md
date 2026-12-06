@@ -22,9 +22,9 @@
 | **FR-8** | Unit | `ImagePreviewProcessorTest` (`rejectsFakeImageWithPngExtension`, `rejectsOversizedPixelDimensionsBeforeFullDecode`) | JUnit 5 / CI |
 | **FR-9** | Unit / Integration | `ImagePreviewProcessorTest.resizesToMax800DiffersFromOriginalAndBurnsWatermarkPixels` & `ComponentUploadAndPreviewIT` | JUnit 5 + Testcontainers |
 | **FR-10** | *(Retired — GIF out of scope for v1)* | N/A | N/A |
-| **FR-11** | Integration | `DropSchedulerIT.scheduledJobFlipsDueUpcomingToAvailable` | Testcontainers / CI |
-| **FR-12** | Integration | `ClaimLifecycleIT.claimSucceedsLazilyWhenDropAtPassedBeforeJob` | Testcontainers / CI |
-| **FR-13** | Integration | `DemoSeedIT.seedCreatesAtLeastTwentyComponents` | Testcontainers / CI |
+| **FR-11** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (idempotent bulk flip, leaves `ACQUIRED`/`AVAILABLE` untouched) | Testcontainers / CI |
+| **FR-12** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (fixed `Clock` at `dropAt` without job) | Testcontainers / CI |
+| **FR-13** | Integration | `DropSchedulingIT.adminScheduleValidationAuthorizationAndAutoAssign` (2/day at 20:00 IST auto-assign; demo seed in M11) | Testcontainers / CI |
 | **FR-14** | Integration | `ClaimLifecycleIT.memberCanHoldAvailableComponentFor10Minutes` | Testcontainers / CI |
 | **FR-15** | Integration | `ClaimLifecycleIT.confirmTransitionsToAcquiredAndCreatesDelivery` | Testcontainers / CI |
 | **FR-16** | Integration | `ClaimLifecycleIT.cancelReturnsComponentToAvailable` | Testcontainers / CI |

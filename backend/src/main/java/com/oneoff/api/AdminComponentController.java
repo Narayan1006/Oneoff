@@ -9,14 +9,19 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,10 +39,14 @@ public class AdminComponentController {
         Instant dropAt
     ) {}
 
-    private final ComponentService componentService;
+    public record ScheduleRequest(@NotNull Instant dropAt) {}
 
-    public AdminComponentController(ComponentService componentService) {
+    private final ComponentService componentService;
+    private final Clock clock;
+
+    public AdminComponentController(ComponentService componentService, Clock clock) {
         this.componentService = componentService;
+        this.clock = clock;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -58,6 +67,17 @@ public class AdminComponentController {
             imageFile,
             admin.id()
         );
-        return ResponseEntity.status(HttpStatus.CREATED).body(ComponentPublicResponse.from(created));
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ComponentPublicResponse.from(created, clock.instant()));
+    }
+
+    @PutMapping("/{id}/schedule")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ComponentPublicResponse schedule(
+        @PathVariable UUID id,
+        @Valid @RequestBody ScheduleRequest request
+    ) {
+        Component updated = componentService.scheduleComponent(id, request.dropAt());
+        return ComponentPublicResponse.from(updated, clock.instant());
     }
 }
