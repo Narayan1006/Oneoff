@@ -169,7 +169,8 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
         assertThat(licenseTxt).contains(comp.getId().toString());
         assertThat(licenseTxt).contains(delivery.getLicenseId().toString());
         assertThat(licenseTxt).contains("@owner_one");
-        assertThat(licenseTxt).contains("product-level license statement");
+        assertThat(licenseTxt).contains("delivered to one licensee only");
+        assertThat(licenseTxt).contains("not legal advice");
 
         // After download: /api/me/components shows downloadCount=1 and licenseId
         mockMvc.perform(get("/api/me/components")
@@ -234,6 +235,41 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
             .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/me/components/" + UUID.randomUUID() + "/download"))
             .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void authAndOwnershipChecksHappenBeforeAnyStreamingStarts() throws Exception {
+        // Point sourceZipPath at a non-existent file: if streaming/reading started before auth/ownership,
+        // the server would throw 500 instead of 401/404 with JSON error body and zero zip bytes.
+        Instant now = Instant.now();
+        Component comp = new Component(
+            UUID.randomUUID(),
+            "Unreadable Source Card",
+            "Desc",
+            new String[]{"ui"},
+            ComponentCategory.card,
+            ComponentStatus.ACQUIRED,
+            now.minusSeconds(120),
+            "preview.png",
+            "orig.png",
+            "missing-file-should-never-be-opened.zip",
+            "deadbeef",
+            admin.getId(),
+            now
+        );
+        comp.markAcquired(owner.getId());
+        comp = componentRepository.save(comp);
+
+        MvcResult anon = mockMvc.perform(get("/api/me/components/" + comp.getId() + "/download"))
+            .andExpect(status().isUnauthorized())
+            .andReturn();
+        assertThat(anon.getResponse().getContentType()).contains("application/json");
+
+        MvcResult nonOwner = mockMvc.perform(get("/api/me/components/" + comp.getId() + "/download")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherMemberToken))
+            .andExpect(status().isNotFound())
+            .andReturn();
+        assertThat(nonOwner.getResponse().getContentType()).contains("application/json");
     }
 
     @Test
@@ -414,6 +450,10 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
             }));
         }
 
+        long zipCountBefore;
+        try (var files = java.nio.file.Files.list(storageService.getPrivateRoot())) {
+            zipCountBefore = files.filter(p -> p.getFileName().toString().endsWith(".zip")).count();
+        }
         ready.await();
         start.countDown();
 
@@ -431,6 +471,11 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
         Delivery delivery = deliveryRepository.findByComponentId(comp.getId()).orElseThrow();
         assertThat(deliveryRepository.findAll()).hasSize(1);
         assertThat(downloadRepository.countByDeliveryId(delivery.getId())).isEqualTo(threads);
+        try (var files = java.nio.file.Files.list(storageService.getPrivateRoot())) {
+            long zipCountAfter = files.filter(p -> p.getFileName().toString().endsWith(".zip")).count();
+            // Exactly 1 winning delivery zip added (loser files cleaned up)
+            assertThat(zipCountAfter).isEqualTo(zipCountBefore + 1);
+        }
     }
 
     private Component createAcquiredComponent(String title, User componentOwner, byte[] zipBytes) throws Exception {

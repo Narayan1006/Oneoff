@@ -48,6 +48,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class DeliveryService {
@@ -87,6 +88,8 @@ public class DeliveryService {
         long downloadCount
     ) {}
 
+    private record VerifiedOwnership(Component component, Claim claim, String ownerHandle) {}
+
     private final ComponentRepository componentRepository;
     private final ClaimRepository claimRepository;
     private final DeliveryRepository deliveryRepository;
@@ -94,6 +97,7 @@ public class DeliveryService {
     private final UserRepository userRepository;
     private final StorageService storageService;
     private final ZipValidator zipValidator;
+    private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
     public DeliveryService(
@@ -104,6 +108,7 @@ public class DeliveryService {
         UserRepository userRepository,
         StorageService storageService,
         ZipValidator zipValidator,
+        TransactionTemplate transactionTemplate,
         Clock clock
     ) {
         this.componentRepository = componentRepository;
@@ -113,6 +118,7 @@ public class DeliveryService {
         this.userRepository = userRepository;
         this.storageService = storageService;
         this.zipValidator = zipValidator;
+        this.transactionTemplate = transactionTemplate;
         this.clock = clock;
     }
 
@@ -138,26 +144,38 @@ public class DeliveryService {
             .toList();
     }
 
-    @Transactional
+    /**
+     * Verifies ownership inside a short read transaction, builds the personalized zip OUTSIDE any
+     * DB transaction or row lock, and then persists the delivery record under the unique
+     * {@code claim_id} constraint (cleaning up the loser's file on concurrent first-download races).
+     */
     public PreparedDownload prepareDownload(UUID componentId, UUID callerId) {
-        Component component = componentRepository.findById(componentId)
-            .orElseThrow(() -> new ResourceNotFoundException("Component not found."));
+        VerifiedOwnership verified = transactionTemplate.execute(status -> {
+            status.setRollbackOnly();
+            Component component = componentRepository.findById(componentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Component not found."));
 
-        if (component.getStatus() != ComponentStatus.ACQUIRED || !callerId.equals(component.getOwnerId())) {
-            throw new ResourceNotFoundException("Component not found.");
-        }
+            if (component.getStatus() != ComponentStatus.ACQUIRED || !callerId.equals(component.getOwnerId())) {
+                throw new ResourceNotFoundException("Component not found.");
+            }
 
-        Claim confirmedClaim = claimRepository.findByComponentIdAndState(componentId, ClaimState.CONFIRMED)
-            .filter(c -> callerId.equals(c.getUserId()))
-            .orElseThrow(() -> new ResourceNotFoundException("Component not found."));
+            Claim confirmedClaim = claimRepository.findByComponentIdAndState(componentId, ClaimState.CONFIRMED)
+                .filter(c -> callerId.equals(c.getUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Component not found."));
 
-        Delivery delivery = deliveryRepository.findByClaimId(confirmedClaim.getId())
-            .orElseGet(() -> createDeliveryLocked(component, confirmedClaim, callerId));
+            User owner = userRepository.findById(callerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Owner not found."));
+
+            return new VerifiedOwnership(component, confirmedClaim, owner.getHandle());
+        });
+
+        Delivery delivery = deliveryRepository.findByClaimId(verified.claim().getId())
+            .orElseGet(() -> buildAndPersistDelivery(verified.component(), verified.claim(), verified.ownerHandle()));
 
         Path zipPath = storageService.resolveSafe(storageService.getPrivateRoot(), delivery.getFilePath());
         try {
             long size = Files.size(zipPath);
-            return new PreparedDownload(delivery, component, zipPath, size);
+            return new PreparedDownload(delivery, verified.component(), zipPath, size);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to read delivered archive metadata.", e);
         }
@@ -221,18 +239,7 @@ public class DeliveryService {
             .toList();
     }
 
-    private Delivery createDeliveryLocked(Component component, Claim claim, UUID callerId) {
-        claimRepository.findByIdForUpdate(claim.getId())
-            .orElseThrow(() -> new ResourceNotFoundException("Component not found."));
-
-        Optional<Delivery> existing = deliveryRepository.findByClaimId(claim.getId());
-        if (existing.isPresent()) {
-            return existing.get();
-        }
-
-        User owner = userRepository.findById(callerId)
-            .orElseThrow(() -> new ResourceNotFoundException("Owner not found."));
-
+    private Delivery buildAndPersistDelivery(Component component, Claim claim, String ownerHandle) {
         Path sourcePath = storageService.resolveSafe(storageService.getPrivateRoot(), component.getSourceZipPath());
         try (InputStream validationStream = new BufferedInputStream(Files.newInputStream(sourcePath))) {
             zipValidator.validate(validationStream);
@@ -250,42 +257,55 @@ public class DeliveryService {
         Path tempZip = null;
         try {
             tempZip = Files.createTempFile(storageService.getPrivateRoot(), "delivery-", ".zip.tmp");
-            buildPersonalizedZip(sourcePath, tempZip, component, owner.getHandle(), licenseId, issuedDate, 1);
+            buildPersonalizedZip(sourcePath, tempZip, component, ownerHandle, licenseId, issuedDate, 1);
             String sha256 = computeFileSha256(tempZip);
             Files.move(tempZip, targetPath, StandardCopyOption.REPLACE_EXISTING);
 
-            Delivery delivery = new Delivery(
+            Delivery candidate = new Delivery(
                 deliveryId,
                 component.getId(),
                 claim.getId(),
-                callerId,
+                claim.getUserId(),
                 licenseId,
                 1,
                 targetKey,
                 sha256,
                 now
             );
+
             try {
-                return deliveryRepository.saveAndFlush(delivery);
+                return transactionTemplate.execute(status -> {
+                    Optional<Delivery> existing = deliveryRepository.findByClaimId(claim.getId());
+                    if (existing.isPresent()) {
+                        return existing.get();
+                    }
+                    return deliveryRepository.saveAndFlush(candidate);
+                });
             } catch (DataIntegrityViolationException ex) {
                 Files.deleteIfExists(targetPath);
                 return deliveryRepository.findByClaimId(claim.getId())
                     .orElseThrow(() -> ex);
             }
         } catch (IOException e) {
-            try {
-                Files.deleteIfExists(targetPath);
-            } catch (IOException ignored) {
-                // best effort cleanup
-            }
+            deleteQuietly(targetPath);
             throw new IllegalStateException("Failed to build personalized delivery archive.", e);
         } finally {
-            if (tempZip != null) {
-                try {
-                    Files.deleteIfExists(tempZip);
-                } catch (IOException ignored) {
-                    // best effort cleanup
+            deleteQuietly(tempZip);
+            // If a concurrent winner beat us during the pre-insert check above, remove our unused file.
+            deliveryRepository.findByClaimId(claim.getId()).ifPresent(winner -> {
+                if (!winner.getFilePath().equals(targetKey)) {
+                    deleteQuietly(targetPath);
                 }
+            });
+        }
+    }
+
+    private void deleteQuietly(Path path) {
+        if (path != null) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException ignored) {
+                // best effort cleanup
             }
         }
     }
@@ -410,10 +430,16 @@ public class DeliveryService {
             Issued Date  : %s
             Version      : %d
 
-            This archive was generated exclusively for @%s upon acquiring the
-            OneOff component listed above. It is a product-level license statement
-            for attribution and leak traceability; it does not grant or transfer
-            third-party copyright beyond the terms published by OneOff.
+            Product Promise:
+            This component is delivered to one licensee only (@%s).
+            Permitted use: you may use and modify this component in your own
+            personal or commercial projects.
+            No resale or redistribution as a component library, template pack,
+            or standalone asset.
+
+            This file is a product statement for attribution and leak
+            traceability, not legal advice and not a claim of copyright
+            ownership over AI-generated content.
             """.formatted(
             component.getId(),
             component.getTitle(),

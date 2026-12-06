@@ -1,0 +1,20 @@
+import { createContext, useContext } from 'react';
+import type { LoginRequest, MeResponse, RegisterRequest } from '../api/types';
+
+export interface AuthContextValue {
+  user: MeResponse | null;
+  isLoading: boolean;
+  login(payload: LoginRequest): Promise<MeResponse>;
+  register(payload: RegisterRequest): Promise<MeResponse>;
+  logout(): Promise<void>;
+}
+
+export const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used inside AuthProvider');
+  }
+  return ctx;
+}

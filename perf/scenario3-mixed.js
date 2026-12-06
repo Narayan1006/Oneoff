@@ -30,7 +30,7 @@ export const options = {
     replenisher: {
       executor: 'constant-arrival-rate',
       rate: 1,
-      timeUnit: '5s',
+      timeUnit: '2s',
       duration: '2m',
       preAllocatedVUs: 1,
       maxVUs: 2,
@@ -50,11 +50,8 @@ export function setup() {
     headers: { Authorization: `Bearer ${adminToken}` },
   });
 
-  const compRes = http.get(`${BASE_URL}/api/components?status=AVAILABLE&size=50`);
-  const componentIds = compRes.json('content').map((c) => c.id);
-
   const tokens = [];
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 100; i++) {
     const res = http.post(
       `${BASE_URL}/api/auth/login`,
       JSON.stringify({ email: `loaduser${i}@oneoff.local`, password: USER_PASSWORD }),
@@ -62,7 +59,7 @@ export function setup() {
     );
     tokens.push(res.json('accessToken'));
   }
-  return { componentIds, tokens, adminToken };
+  return { tokens, adminToken };
 }
 
 function trackError(res) {
@@ -82,23 +79,32 @@ function trackError(res) {
 }
 
 export function replenishWorker(data) {
-  const res = http.post(`${BASE_URL}/api/loadtest/replenish`, null, {
+  http.post(`${BASE_URL}/api/loadtest/replenish`, null, {
     headers: { Authorization: `Bearer ${data.adminToken}` },
   });
-  if (res.status === 200) {
-    const added = res.json();
-    if (Array.isArray(added) && added.length > 0) {
-      data.componentIds.push(...added);
-    }
-  }
 }
 
 export function mixedWorker(data) {
-  const token = data.tokens[(__VU - 1) % data.tokens.length];
-  // Focus on recent/available window so contention stays hot
-  const poolSize = Math.min(data.componentIds.length, 40);
-  const start = Math.max(0, data.componentIds.length - poolSize);
-  const compId = data.componentIds[start + Math.floor(Math.random() * poolSize)];
+  const token = data.tokens[(__VU - 1 + __ITER * 50) % data.tokens.length];
+  const listRes = http.get(`${BASE_URL}/api/components?status=AVAILABLE&size=50`);
+  if (listRes.status !== 200) {
+    sleep(0.05);
+    return;
+  }
+  const content = listRes.json('content') || [];
+  if (content.length === 0) {
+    sleep(0.05);
+    return;
+  }
+
+  // 20% deliberate hot-component contention (top 3), 80% random AVAILABLE from pool
+  let idx;
+  if (Math.random() < 0.20) {
+    idx = Math.floor(Math.random() * Math.min(3, content.length));
+  } else {
+    idx = Math.floor(Math.random() * content.length);
+  }
+  const compId = content[idx].id;
 
   const holdRes = http.post(`${BASE_URL}/api/components/${compId}/holds`, null, {
     headers: { Authorization: `Bearer ${token}` },
@@ -107,14 +113,14 @@ export function mixedWorker(data) {
     hold201.add(1);
     const claimId = holdRes.json('id');
     const r = Math.random();
-    if (r < 0.80) {
+    if (r < 0.70) {
       const delRes = http.del(`${BASE_URL}/api/claims/${claimId}`, null, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (delRes.status === 200) cancel200.add(1);
       else trackError(delRes);
       check(delRes, { 'cancel no 500': (res) => res.status < 500 || res.status === 503 });
-    } else if (r < 0.92) {
+    } else if (r < 0.90) {
       const confRes = http.post(`${BASE_URL}/api/claims/${claimId}/confirm`, null, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -124,14 +130,12 @@ export function mixedWorker(data) {
       if (confRes.status === 200) confirm200.add(1);
       else trackError(confRes);
       check(confRes, { 'confirm no 500': (res) => res.status < 500 || res.status === 503 });
-    } else {
-      // Leave held for 5s TTL expiry job
-      sleep(0.05);
     }
   } else {
     trackError(holdRes);
   }
   check(holdRes, { 'hold no 500': (res) => res.status < 500 || res.status === 503 });
+  sleep(0.05);
 }
 
 export function handleSummary(data) {
