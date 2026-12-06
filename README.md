@@ -1,0 +1,59 @@
+# OneOff
+
+[![CI](https://img.shields.io/badge/CI-pending-lightgrey)](#) <!-- [ADD_BADGE: GitHub Actions CI] -->
+[![Live Demo](https://img.shields.io/badge/Demo-pending-lightgrey)](#) <!-- [ADD_LINK: Live Demo URL] -->
+
+OneOff is a scheduled UI component drop platform where AI-generated React + Tailwind components are released on a daily schedule and each component can be acquired by **exactly one user**. Public visitors browse watermarked low-resolution image previews, while verified owners download the licensed source zip and can generate private AI-tweaked versions.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    SPA["React + Tailwind SPA"] -->|HTTPS / JWT| API["Spring Boot Modular Monolith"]
+    API -->|"JPA + pgvector"| DB[("PostgreSQL + pgvector")]
+    API -->|"Private Zips & Originals"| Priv[("Private Storage")]
+    API -->|"Watermarked Previews"| Pub[("Public Preview Storage")]
+    API -->|"Spring AI"| LLM["LLM Provider (Mock in CI)"]
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Frontend** | React, TypeScript, Tailwind CSS, Vite, Vitest + React Testing Library |
+| **Backend** | Java 21 LTS, Spring Boot 4.1.3, Spring Security (JWT), Spring Data JPA, Flyway, Spring Scheduling, Spring AI 2.0.3 |
+| **Database** | PostgreSQL + `pgvector` |
+| **Testing & CI** | JUnit 5, Testcontainers, Mock `ChatModel`/`EmbeddingModel`, k6, Docker Compose, GitHub Actions |
+
+---
+
+## How Correctness Is Guaranteed
+- **Single-Claim Guarantee**: Claim transactions lock `users` then `components` (`SELECT ... FOR UPDATE`), backed by a PostgreSQL partial unique index `UNIQUE (component_id) WHERE state IN ('HELD', 'CONFIRMED')`.
+- **Atomic Rolling 7-Day Quota**: Locking the `users` row before counting prevents parallel requests across different components from exceeding the 3-claim / 1-active-hold limit.
+- **Idempotent Confirmation**: `Idempotency-Key` headers prevent duplicate confirms on retries and reject payload mismatches with `422`.
+- **Lazy + Scheduled State Transitions**: Both `@Scheduled` jobs and inline timestamp checks enforce drop releases (`drop_at`) and 10-minute hold expirations (`expires_at`).
+- **Untrusted Input & AI Safety**: Uploads reject zip slip, zip bombs, symlinks, and executables; uploaded code is never executed server-side; AI tools run strictly through the authenticated service layer.
+
+---
+
+## Honesty Rule & Known Limitations
+- **Copying vs. Ownership**: OneOff **does not claim to prevent copying**. Screenshots of previews cannot be technically prevented. We enforce ownership records, a one-claim-only guarantee, strict access control on source code, watermarked low-resolution previews, and leak traceability (`LICENSE.txt`, header comments, SHA-256 hashes, and download audit logs).
+- **Third-Party LLM Data Notice**: For the optional tweak assistant (`oneoff.ai.tweak.enabled`), the owner's component source code is sent to the configured third-party LLM provider.
+- **Single-Instance Limiter & Scheduler**: In v1, the in-memory rate limiter and `@Scheduled` jobs run per-process and would be replaced by Redis + ShedLock in a multi-instance production deployment.
+- **Performance Metrics**: Claim p95 latency (`[ADD_METRIC] ms`) and load test results will be recorded after Milestone 6.
+
+---
+
+## Documentation
+- [PRD](file:///c:/projects/Oneoff/Oneoff/docs/01-prd.md)
+- [Requirements & Glossary](file:///c:/projects/Oneoff/Oneoff/docs/02-requirements.md)
+- [System Design](file:///c:/projects/Oneoff/Oneoff/docs/03-design.md)
+- [Threat Model](file:///c:/projects/Oneoff/Oneoff/docs/05-threat-model.md)
+- [AI Safety](file:///c:/projects/Oneoff/Oneoff/docs/AI_SAFETY.md)
+- [Test Plan](file:///c:/projects/Oneoff/Oneoff/docs/06-test-plan.md)
+- [Milestones & Interview Prep](file:///c:/projects/Oneoff/Oneoff/docs/07-milestones.md)
+- [ADRs](file:///c:/projects/Oneoff/Oneoff/docs/adr/ADR-001-modular-monolith.md)

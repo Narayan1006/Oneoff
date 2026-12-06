@@ -1,0 +1,6 @@
+.env
+target/
+backend/target/
+*.log
+.DS_Store
+Thumbs.db

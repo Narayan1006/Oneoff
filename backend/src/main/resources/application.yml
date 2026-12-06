@@ -1,0 +1,37 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: oneoff-backend
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  pattern:
+    console: '{"timestamp":"%d{ISO8601}","level":"%level","requestId":"%X{requestId}","logger":"%logger{36}","message":"%msg"}%n'
+
+oneoff:
+  security:
+    jwt-secret: ${JWT_SECRET}
+    jwt-access-ttl-seconds: ${JWT_ACCESS_TTL_SECONDS:900}
+    jwt-refresh-ttl-seconds: ${JWT_REFRESH_TTL_SECONDS:604800}
+  ai:
+    max-tool-calls: ${AI_MAX_TOOL_CALLS:3}
+    tweak:
+      enabled: ${AI_TWEAK_ENABLED:true}

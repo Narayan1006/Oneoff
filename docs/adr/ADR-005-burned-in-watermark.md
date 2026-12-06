@@ -1,0 +1,18 @@
+# ADR-005: Server-Side Burned-In Watermark with Private Originals
+
+## Context
+Public previews must be attractive enough to evaluate, but degraded enough that raw high-res assets are not given away for free.
+
+## Decision
+Store Admin-uploaded original images in **private storage** (never served) and generate a **downscaled (max 800px), compressed, tiled-watermark image** on upload, burning the watermark directly into the pixel data. Watermark strength is configurable by Admin.
+
+## Alternatives
+1. **CSS / HTML Overlay Watermark** — trivial to bypass via browser DevTools or direct image URL access.
+2. **Per-Viewer Dynamic Watermark (username burned on every request)** — high CPU cost on every `GET /preview`, prevents caching, and is out of scope for v1 (listed as future work).
+
+## Consequences
+- **Positive**: Public endpoints only ever touch watermarked, low-res files; previews can be cached safely; configurable strength lets the Admin tune the protection-vs-aesthetics tradeoff.
+- **Negative**: Does not stop screenshots or AI watermark removal (acknowledged in Honesty Rule).
+
+## Interview Defense
+A CSS overlay watermark can be deleted in two seconds in DevTools, so we burn a tiled diagonal watermark directly into the image pixels on upload and keep originals in private storage. We avoided per-viewer dynamic watermarking in v1 because re-encoding images on every read would hurt latency and block caching. We also expose watermark strength as a config setting because stronger watermarks deter casual reuse at the cost of visual appeal.

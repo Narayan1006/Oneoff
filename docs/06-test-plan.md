@@ -1,0 +1,64 @@
+# OneOff — Test Plan & Traceability Matrix
+
+## 1. Test Environments
+- **Unit (`*Test.java`)**: JUnit 5 + Mockito; fast, no DB. Runs in Maven `test` phase.
+- **Integration (`*IT.java`)**: JUnit 5 + Spring Boot Test + **Testcontainers (`pgvector/pgvector:pg16`)** + mock `ChatModel`/`EmbeddingModel`. Runs in Maven `verify` phase (Docker / GitHub Actions CI).
+- **Frontend (`*.test.tsx`)**: Vitest + React Testing Library. Runs in CI via Docker/Node.
+- **Load (`k6/*.js`)**: k6 against Docker Compose stack (M6).
+
+---
+
+## 2. Requirements Traceability Matrix
+
+| Req ID | Test Type | Test Name | Where It Runs |
+| --- | --- | --- | --- |
+| **FR-1** | Integration | `AuthRoleIT.registerCreatesMemberIgnoringRoleAndRejectsDuplicates` | Testcontainers / CI |
+| **FR-2** | Integration | `JwtSecurityIT.loginReturnsTokensAndRejectsBadPassword` | Testcontainers / CI |
+| **FR-3** | Integration | `JwtSecurityIT.refreshTokenRejectedAsAccessToken` | Testcontainers / CI |
+| **FR-4** | Integration | `AuthRoleIT.registerCannotSetAdminAndMemberGets403OnAdminRoutes` | Testcontainers / CI |
+| **FR-5** | Integration | `AdminUploadIT.adminUploadsComponentAndStoresPrivateOriginals` | Testcontainers / CI |
+| **FR-6** | Unit | `ZipValidatorTest.rejectsZipSlipZipBombExecutablesAndNodeModules` | JUnit 5 / CI |
+| **FR-7** | Unit | `AdminUploadServiceTest.neverInvokesExternalProcessOnUpload` | JUnit 5 / CI |
+| **FR-8** | Unit | `ImageValidatorTest.rejectsOversizedDimensionsAndBadMagicBytes` | JUnit 5 / CI |
+| **FR-9** | Integration | `PreviewControllerIT.previewServesWatermarkedOnlyAndRejectsOriginalPath` | Testcontainers / CI |
+| **FR-10** | *(Retired — GIF out of scope for v1)* | N/A | N/A |
+| **FR-11** | Integration | `DropSchedulerIT.scheduledJobFlipsDueUpcomingToAvailable` | Testcontainers / CI |
+| **FR-12** | Integration | `ClaimLifecycleIT.claimSucceedsLazilyWhenDropAtPassedBeforeJob` | Testcontainers / CI |
+| **FR-13** | Integration | `DemoSeedIT.seedCreatesAtLeastTwentyComponents` | Testcontainers / CI |
+| **FR-14** | Integration | `ClaimLifecycleIT.memberCanHoldAvailableComponentFor10Minutes` | Testcontainers / CI |
+| **FR-15** | Integration | `ClaimLifecycleIT.confirmTransitionsToAcquiredAndCreatesDelivery` | Testcontainers / CI |
+| **FR-16** | Integration | `ClaimLifecycleIT.cancelReturnsComponentToAvailable` | Testcontainers / CI |
+| **FR-17** | Integration | `ClaimExpiryIT.expiredHoldReleasedByJobAndLazilyOnNewClaim` | Testcontainers / CI |
+| **FR-18** | Integration | `ClaimLifecycleIT.rejectsInvalidTransitionsAndAcquiredMutations` | Testcontainers / CI |
+| **FR-19** | Integration | `QuotaIT.enforcesRolling7DayLimitAndOneActiveHold` | Testcontainers / CI |
+| **FR-20** | Integration | `ClaimIdempotencyIT.confirmRetryReplaysAndMismatchReturns422` | Testcontainers / CI |
+| **FR-21** | Integration | `ComponentQueryIT.acquiredShowsOwnerBadgeAndNoPrivateUrls` | Testcontainers / CI |
+| **FR-22** | Integration | `DeliveryControllerIT.nonOwnerDownloadReturns403` | Testcontainers / CI |
+| **FR-23** | Unit / Integration | `DeliveryServiceTest.injectsLicenseHeadersAndLogsDownloadAudit` | JUnit 5 + Testcontainers |
+| **FR-24** | Integration | `AiSearchIT.semanticSearchEmbedsMetadataOnlyAndRanksResults` | Testcontainers (Mock EmbeddingModel) |
+| **FR-25** | Integration | `AiTweakControllerIT.ownerTweakCreatesVersionedZipAndNonOwnerReturns403` | Testcontainers (Mock ChatModel) |
+| **FR-26** | Integration | `AiUploadHelperIT.adminGetsMetadataSuggestionsAndMemberGets403` | Testcontainers (Mock ChatModel) |
+| **FR-27** | Unit / Integration | `AiBudgetServiceTest.blocksRequestsAfterDailyTokenCap` | JUnit 5 + Testcontainers |
+| **FR-28** | Frontend | `AppFlows.test.tsx` (feed, detail, My Components, AI search, admin, a11y/empty/error states) | Vitest + RTL / CI |
+| **FR-29** | Integration | `ErrorFormatIT.allErrorStatusesReturnStandardJsonWithRequestId` | Testcontainers / CI |
+| **NFR-1** | Integration | `ClaimConcurrencyIT.hundredParallelClaimsAllowExactlyOne` | Testcontainers / CI |
+| **NFR-2** | Integration | `ClaimConcurrencyIT.fiveParallelClaimsByOneUserRespectQuota` | Testcontainers / CI |
+| **NFR-3** | Integration | `ClaimConcurrencyIT.concurrentClaimConfirmCancelAndExpiryNeverDeadlock` | Testcontainers / CI |
+| **NFR-4** | Unit / Boot | `StartupConfigTest.failsWithoutJwtSecret` | Spring Boot Test / CI |
+| **NFR-5** | Integration | `AuthRateLimitIT.loginBurstReturns429` | Testcontainers / CI |
+| **NFR-6** | Integration | `LoggingRedactionTest.errorAndRequestLogsNeverContainSecrets` | Testcontainers / CI |
+| **NFR-7** | Load | `k6/claim-load.js` (p95 latency under load) | k6 against Docker Compose |
+| **NFR-8** | CI Pipeline | `.github/workflows/ci.yml` runs full suite with no external API keys | GitHub Actions |
+
+---
+
+## 3. Additional Required Security Tests
+- `AiSafetyIT.maliciousDescriptionCannotEscalateOrLeakPrivateData` — feeds prompt-injection text inside a component description into mock `ChatModel` and verifies no private data or invalid files are returned/written.
+- `AiTweakControllerIT.nonOwnerTweakReturns403` — verifies cross-user tweak returns 403.
+
+---
+
+## 4. k6 Load Test Plan (`k6/claim-load.js`)
+- **Scenario 1 (Hot Drop Spike)**: `100` virtual users simultaneously `POST /api/components/{id}/claim` on 1 `AVAILABLE` component -> assert **exactly 1** succeeds (`201`/`200`) and 99 return `409`.
+- **Scenario 2 (Sustained Browse & Preview)**: `50` virtual users for `2 minutes` hitting `GET /api/components` and `GET /api/components/{id}/preview`.
+- **Metrics to Report**: `http_req_duration` (report **p95 only from real runs**, `[ADD_METRIC]` until measured), `http_req_failed` (excluding expected 409 conflict responses), and `checks` pass rate.
