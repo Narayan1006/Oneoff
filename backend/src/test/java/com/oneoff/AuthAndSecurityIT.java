@@ -113,6 +113,7 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         // Valid login + GET /api/me
         JsonNode tokens = loginUser(email, password, "10.0.1.4");
         String accessToken = tokens.get("accessToken").asText();
+        String refreshToken = tokens.get("refreshToken").asText();
 
         mockMvc.perform(get("/api/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -122,6 +123,8 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
 
         assertThat(output.getAll()).doesNotContain(password);
         assertThat(output.getAll()).doesNotContain(jwtSecret);
+        assertThat(output.getAll()).doesNotContain(accessToken);
+        assertThat(output.getAll()).doesNotContain(refreshToken);
     }
 
     @Test

@@ -11,8 +11,8 @@ Issue **short-lived JWT access tokens (15 minutes)** with an explicit `type: "AC
 2. **Long-Lived Stateless JWTs (No Refresh Rotation)** — cannot revoke a leaked token before expiry and offers no reuse detection.
 
 ## Consequences
-- **Positive**: Stateless access-token verification on normal API calls, strict `type` separation, immediate revocation on logout, and automatic family/user revocation on refresh-token reuse.
-- **Negative**: Refresh and logout require a PostgreSQL lookup/update; compromised access tokens remain valid up to 15 minutes.
+- **Positive**: Stateless access-token verification on normal API calls, strict `type` separation, `HS256` signature verification (`Jwts.parser().verifyWith(SecretKey)` rejects `alg: none` and algorithm switching), `SELECT ... FOR UPDATE` on refresh token rows so parallel refresh calls serialize cleanly, immediate refresh revocation on logout, and Argon2id (`19 MiB, 2 iterations, 1 parallelism`) matching OWASP's minimum baseline.
+- **Negative / Known Tradeoff**: Refresh and logout require a PostgreSQL lookup/update; **logout revokes refresh tokens immediately, but an already-issued access token remains valid until it expires (up to 15 minutes)**.
 
 ## Interview Defense
 I chose short-lived 15-minute JWT access tokens paired with SHA-256 hashed, rotating refresh tokens in PostgreSQL so normal API calls stay stateless while still giving us real revocation and logout. Storing only the hash means a database dump cannot be used to mint sessions, and enforcing an explicit `type` claim prevents a refresh token from ever being used as an access token. If an already-rotated refresh token is replayed, we detect the reuse and immediately revoke all active refresh tokens for that user.

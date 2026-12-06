@@ -51,8 +51,8 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        // Explicit Argon2id parameters: salt=16B, hash=32B, parallelism=1, memory=16MiB, iterations=2
-        return new Argon2PasswordEncoder(16, 32, 1, 16384, 2);
+        // OWASP Argon2id baseline: salt=16B, hash=32B, parallelism=1, memory=19MiB (19456 KiB), iterations=2
+        return new Argon2PasswordEncoder(16, 32, 1, 19456, 2);
     }
 
     @Bean
@@ -85,8 +85,11 @@ public class SecurityConfig {
                     "/actuator/health",
                     "/api/auth/register",
                     "/api/auth/login",
-                    "/api/auth/refresh"
+                    "/api/auth/refresh",
+                    "/api/components",
+                    "/api/components/*"
                 ).permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/components/*/preview").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

@@ -6,6 +6,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 15MB
 
 oneoff:
   security:
@@ -26,3 +30,9 @@ oneoff:
     register:
       max-requests: 5
       window-seconds: 60
+  storage:
+    private-root: ${java.io.tmpdir}/oneoff-test-private
+    public-preview-root: ${java.io.tmpdir}/oneoff-test-public
+  watermark:
+    text: ONEOFF TEST
+    opacity: 0.35

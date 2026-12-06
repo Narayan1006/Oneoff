@@ -15,6 +15,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 15MB
 
 management:
   endpoints:
@@ -45,6 +49,12 @@ oneoff:
     register:
       max-requests: ${RATE_LIMIT_REGISTER_MAX:5}
       window-seconds: ${RATE_LIMIT_REGISTER_WINDOW_SECONDS:60}
+  storage:
+    private-root: ${STORAGE_PRIVATE_ROOT:/data/private}
+    public-preview-root: ${STORAGE_PUBLIC_PREVIEW_ROOT:/data/public-previews}
+  watermark:
+    text: ${WATERMARK_TEXT:ONEOFF PREVIEW}
+    opacity: ${WATERMARK_OPACITY:0.35}
   ai:
     max-tool-calls: ${AI_MAX_TOOL_CALLS:3}
     tweak:

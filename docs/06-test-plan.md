@@ -16,11 +16,11 @@
 | **FR-2** | Integration | `AuthAndSecurityIT.loginGenericErrorAndAccessMeAndNoSecretsLogged` | Testcontainers / CI |
 | **FR-3** | Integration | `AuthAndSecurityIT.tokenValidationExpiredTamperedAndTypeChecks` & `refreshRotationReuseDetectionAndLogout` | Testcontainers / CI |
 | **FR-4** | Integration | `AuthAndSecurityIT.roleAuthorizationMemberGets403AndAdminGets200` | Testcontainers / CI |
-| **FR-5** | Integration | `AdminUploadIT.adminUploadsComponentAndStoresPrivateOriginals` | Testcontainers / CI |
-| **FR-6** | Unit | `ZipValidatorTest.rejectsZipSlipZipBombExecutablesAndNodeModules` | JUnit 5 / CI |
-| **FR-7** | Unit | `AdminUploadServiceTest.neverInvokesExternalProcessOnUpload` | JUnit 5 / CI |
-| **FR-8** | Unit | `ImageValidatorTest.rejectsOversizedDimensionsAndBadMagicBytes` | JUnit 5 / CI |
-| **FR-9** | Integration | `PreviewControllerIT.previewServesWatermarkedOnlyAndRejectsOriginalPath` | Testcontainers / CI |
+| **FR-5** | Integration | `ComponentUploadAndPreviewIT.adminUploadCreatesUpcomingComponentAndPublicEndpointsServeOnlyMetadataAndWatermarkedPreview` | Testcontainers / CI |
+| **FR-6** | Unit | `ZipValidatorTest` (zip slip, zip bomb, disallowed ext, hidden/`node_modules`, too many entries, missing `.jsx`) | JUnit 5 / CI |
+| **FR-7** | Unit | `ZipValidatorTest` & `ComponentService` (stream-only inspection, zero `ProcessBuilder`/execution) | JUnit 5 / CI |
+| **FR-8** | Unit | `ImagePreviewProcessorTest` (`rejectsFakeImageWithPngExtension`, `rejectsOversizedPixelDimensionsBeforeFullDecode`) | JUnit 5 / CI |
+| **FR-9** | Unit / Integration | `ImagePreviewProcessorTest.resizesToMax800DiffersFromOriginalAndBurnsWatermarkPixels` & `ComponentUploadAndPreviewIT` | JUnit 5 + Testcontainers |
 | **FR-10** | *(Retired — GIF out of scope for v1)* | N/A | N/A |
 | **FR-11** | Integration | `DropSchedulerIT.scheduledJobFlipsDueUpcomingToAvailable` | Testcontainers / CI |
 | **FR-12** | Integration | `ClaimLifecycleIT.claimSucceedsLazilyWhenDropAtPassedBeforeJob` | Testcontainers / CI |

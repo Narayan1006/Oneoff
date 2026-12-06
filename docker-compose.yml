@@ -28,8 +28,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD must be set}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      STORAGE_PRIVATE_ROOT: /data/private
+      STORAGE_PUBLIC_PREVIEW_ROOT: /data/public-previews
+      WATERMARK_TEXT: ${WATERMARK_TEXT:-ONEOFF PREVIEW}
+      WATERMARK_OPACITY: ${WATERMARK_OPACITY:-0.35}
     ports:
       - "8080:8080"
+    volumes:
+      - oneoff_storage:/data
 
 volumes:
   pgdata:
+  oneoff_storage:

@@ -53,6 +53,33 @@ paths:
         '200': { description: Admin OK }
         '401': { description: Unauthorized }
         '403': { description: Forbidden }
+  /api/admin/components:
+    post:
+      summary: Upload a new component (metadata JSON + source zip + PNG/JPG screenshot)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created (status UPCOMING) }
+        '400': { description: Invalid metadata, zip, or image }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden (ADMIN only) }
+        '413': { description: Payload too large }
+  /api/components:
+    get:
+      summary: List public component metadata and preview URLs
+      responses:
+        '200': { description: Paginated public components }
+  /api/components/{id}:
+    get:
+      summary: Get public component metadata and preview URL
+      responses:
+        '200': { description: Public component }
+        '404': { description: Not found }
+  /api/components/{id}/preview:
+    get:
+      summary: Stream processed watermarked JPEG preview
+      responses:
+        '200': { description: Watermarked JPEG image }
+        '404': { description: Not found }
 components:
   securitySchemes:
     bearerAuth:
