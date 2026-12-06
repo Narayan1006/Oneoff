@@ -1,12 +1,15 @@
 import { syncServerOffsetFromDateHeader } from './serverTime';
 import type {
   ApiErrorBody,
+  ClaimResponse,
   ComponentCategory,
   ComponentPage,
   ComponentStatus,
   ComponentSummary,
+  ConfirmResult,
   LoginRequest,
   MeResponse,
+  OwnedComponentSummary,
   QuotaResponse,
   RegisterRequest,
   RegisterResponse,
@@ -18,6 +21,7 @@ export class ApiError extends Error {
   readonly code: string;
   readonly requestId?: string;
   readonly retryAfterSeconds?: number;
+  readonly details?: Record<string, unknown>;
 
   constructor(
     status: number,
@@ -25,6 +29,7 @@ export class ApiError extends Error {
     message: string,
     requestId?: string,
     retryAfterSeconds?: number,
+    details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -32,6 +37,7 @@ export class ApiError extends Error {
     this.code = code;
     this.requestId = requestId;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.details = details;
   }
 }
 
@@ -70,11 +76,30 @@ export interface ListComponentsParams {
   signal?: AbortSignal;
 }
 
+export interface DownloadResult {
+  filename: string;
+  blob: Blob;
+}
+
+export function extractFilenameFromContentDisposition(
+  header: string | null,
+  fallback: string,
+): string {
+  if (!header) return fallback;
+  const match = /filename="([^"]+)"/i.exec(header);
+  if (match && match[1]) {
+    const clean = match[1].replace(/[^a-zA-Z0-9._-]/g, '');
+    if (clean) return clean;
+  }
+  return fallback;
+}
+
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly tokenStore: TokenStore;
   private readonly fetchImpl: typeof fetch;
   private refreshInFlight: Promise<string | null> | null = null;
+  private onAuthFailure?: () => void;
 
   constructor(
     baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '',
@@ -86,6 +111,10 @@ export class ApiClient {
     this.fetchImpl = fetchImpl;
   }
 
+  setOnAuthFailure(handler: (() => void) | undefined): void {
+    this.onAuthFailure = handler;
+  }
+
   getPreviewUrl(previewPathOrUrl: string): string {
     if (previewPathOrUrl.startsWith('http://') || previewPathOrUrl.startsWith('https://')) {
       return previewPathOrUrl;
@@ -93,11 +122,11 @@ export class ApiClient {
     return `${this.baseUrl}${previewPathOrUrl}`;
   }
 
-  async request<T>(
+  async requestRaw(
     path: string,
     init: RequestInit = {},
     options: { skipAuth?: boolean; retryOn401?: boolean } = {},
-  ): Promise<T> {
+  ): Promise<Response> {
     const headers = new Headers(init.headers);
     if (!headers.has('Content-Type') && init.body && !(init.body instanceof FormData)) {
       headers.set('Content-Type', 'application/json');
@@ -128,10 +157,24 @@ export class ApiClient {
           headers: retryHeaders,
         });
         syncServerOffsetFromDateHeader(retryRes.headers.get('Date'));
-        return this.parseResponse<T>(retryRes);
+        if (retryRes.status === 401) {
+          this.tokenStore.clear();
+          this.onAuthFailure?.();
+        }
+        return retryRes;
       }
+      this.onAuthFailure?.();
     }
 
+    return res;
+  }
+
+  async request<T>(
+    path: string,
+    init: RequestInit = {},
+    options: { skipAuth?: boolean; retryOn401?: boolean } = {},
+  ): Promise<T> {
+    const res = await this.requestRaw(path, init, options);
     return this.parseResponse<T>(res);
   }
 
@@ -178,7 +221,10 @@ export class ApiClient {
       const text = await res.text();
       return (text ? JSON.parse(text) : undefined) as T;
     }
+    throw await this.buildApiError(res);
+  }
 
+  private async buildApiError(res: Response): Promise<ApiError> {
     let body: Partial<ApiErrorBody> = {};
     try {
       body = (await res.json()) as Partial<ApiErrorBody>;
@@ -189,12 +235,13 @@ export class ApiClient {
     const retryHeader = res.headers.get('Retry-After');
     const retryAfterSeconds = retryHeader ? Number.parseInt(retryHeader, 10) : undefined;
 
-    throw new ApiError(
+    return new ApiError(
       res.status,
       body.code ?? 'HTTP_ERROR',
       body.message ?? `Request failed (${res.status})`,
       body.requestId,
       Number.isFinite(retryAfterSeconds) ? retryAfterSeconds : undefined,
+      body.details,
     );
   }
 
@@ -260,6 +307,62 @@ export class ApiClient {
 
   getMyQuota(signal?: AbortSignal): Promise<QuotaResponse> {
     return this.request<QuotaResponse>('/api/me/quota', { signal });
+  }
+
+  placeHold(componentId: string, signal?: AbortSignal): Promise<ClaimResponse> {
+    return this.request<ClaimResponse>(
+      `/api/components/${encodeURIComponent(componentId)}/holds`,
+      { method: 'POST', signal },
+    );
+  }
+
+  async confirmClaim(
+    claimId: string,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ): Promise<ConfirmResult> {
+    const res = await this.requestRaw(
+      `/api/claims/${encodeURIComponent(claimId)}/confirm`,
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        signal,
+      },
+    );
+    const idempotentReplay = res.headers.get('Idempotent-Replay') === 'true';
+    const claim = await this.parseResponse<ClaimResponse>(res);
+    return { claim, idempotentReplay };
+  }
+
+  cancelClaim(claimId: string, signal?: AbortSignal): Promise<ClaimResponse> {
+    return this.request<ClaimResponse>(
+      `/api/claims/${encodeURIComponent(claimId)}`,
+      { method: 'DELETE', signal },
+    );
+  }
+
+  listMyClaims(signal?: AbortSignal): Promise<ClaimResponse[]> {
+    return this.request<ClaimResponse[]>('/api/me/claims', { signal });
+  }
+
+  listMyComponents(signal?: AbortSignal): Promise<OwnedComponentSummary[]> {
+    return this.request<OwnedComponentSummary[]>('/api/me/components', { signal });
+  }
+
+  async downloadComponent(componentId: string, signal?: AbortSignal): Promise<DownloadResult> {
+    const res = await this.requestRaw(
+      `/api/me/components/${encodeURIComponent(componentId)}/download`,
+      { method: 'GET', signal },
+    );
+    if (!res.ok) {
+      throw await this.buildApiError(res);
+    }
+    const filename = extractFilenameFromContentDisposition(
+      res.headers.get('Content-Disposition'),
+      `component-${componentId}.zip`,
+    );
+    const blob = await res.blob();
+    return { filename, blob };
   }
 }
 

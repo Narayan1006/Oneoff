@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/authContext';
 
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const fromState = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
+  const redirectTo = fromState ? `${fromState.pathname}${fromState.search ?? ''}` : '/';
   const [email, setEmail] = useState('');
   const [handle, setHandle] = useState('');
   const [password, setPassword] = useState('');
@@ -34,7 +37,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await register({ email: trimmedEmail, handle: trimmedHandle, password });
-      navigate('/', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         if ((err.status === 429 || err.status === 503) && err.retryAfterSeconds) {

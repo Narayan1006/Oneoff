@@ -1,21 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatCountdown } from '../api/serverTime';
 import { useServerNow } from '../hooks/useServerNow';
 
 interface CountdownProps {
   targetIso: string | null;
   labelPrefix?: string;
+  onReachZero?: () => void;
 }
 
-export function Countdown({ targetIso, labelPrefix = 'Drops in' }: CountdownProps) {
+export function Countdown({ targetIso, labelPrefix = 'Drops in', onReachZero }: CountdownProps) {
   const initial = formatCountdown(targetIso, useServerNow(false));
   const [stopped, setStopped] = useState<boolean>(initial.isExpired);
   const serverNowMs = useServerNow(!stopped, 1000);
   const parts = formatCountdown(targetIso, serverNowMs);
+  const reachedZeroFired = useRef<boolean>(false);
+
+  useEffect(() => {
+    reachedZeroFired.current = false;
+    setStopped(false);
+  }, [targetIso]);
 
   useEffect(() => {
     setStopped(parts.isExpired);
-  }, [parts.isExpired]);
+    if (parts.isExpired && !reachedZeroFired.current) {
+      reachedZeroFired.current = true;
+      onReachZero?.();
+    }
+  }, [parts.isExpired, onReachZero]);
 
   // Announce to screen readers at a sensible 15s cadence (or on expiry), never every second.
   const [announcedText, setAnnouncedText] = useState<string>(() =>

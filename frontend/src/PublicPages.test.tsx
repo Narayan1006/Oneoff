@@ -195,4 +195,82 @@ describe('Step 2: Public drop feed, countdown, and component detail page', () =>
     expect(container.textContent).not.toContain('sourceZipPath');
     expect(container.textContent).not.toContain('.zip');
   });
+
+  it('refetches when countdown reaches zero, keeps Hold disabled while server still says UPCOMING, then enables when AVAILABLE', async () => {
+    vi.useFakeTimers();
+    try {
+      resetServerOffsetForTests();
+      const baseNow = Date.parse('2026-12-06T12:00:00Z');
+      vi.setSystemTime(baseNow);
+
+      const upcomingItem = makeComponent({
+        id: 'comp-drop',
+        title: 'Scheduled Drop',
+        status: 'UPCOMING',
+        dropAt: '2026-12-06T12:00:02Z',
+      });
+      const availableItem = makeComponent({
+        id: 'comp-drop',
+        title: 'Scheduled Drop',
+        status: 'AVAILABLE',
+        dropAt: '2026-12-06T12:00:02Z',
+      });
+
+      let callCount = 0;
+      const fetchMock = vi.fn<typeof fetch>(async (input) => {
+        const url = String(input);
+        if (url === '/api/me') {
+          return jsonResponse({ id: 'u1', handle: 'buyer', role: 'MEMBER' });
+        }
+        if (url === '/api/me/quota') {
+          return jsonResponse({ used: 0, limit: 3, nextSlotOpensAt: null, activeHold: null });
+        }
+        callCount += 1;
+        // 1st call: initial load (UPCOMING)
+        // 2nd call: refetch at countdown zero (server still says UPCOMING)
+        // 3rd call: backoff retry (server now says AVAILABLE)
+        return jsonResponse(callCount <= 2 ? upcomingItem : availableItem);
+      });
+
+      const store = createInMemoryTokenStore({
+        accessToken: 'acc-1',
+        refreshToken: 'ref-1',
+        tokenType: 'Bearer',
+        expiresInSeconds: 900,
+      });
+      const client = new ApiClient('', store, fetchMock);
+
+      render(
+        <MemoryRouter initialEntries={['/components/comp-drop']}>
+          <AuthProvider client={client} tokenStore={store}>
+            <Routes>
+              <Route path="/components/:id" element={<ComponentDetailPage client={client} />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>,
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.getByRole('button', { name: /Hold component/i })).toBeDisabled();
+
+      // Advance past dropAt (2s) -> Countdown hits zero -> refetch 2 (still UPCOMING)
+      await act(async () => {
+        vi.advanceTimersByTime(2500);
+        await Promise.resolve();
+      });
+      expect(screen.getByRole('button', { name: /Hold component/i })).toBeDisabled();
+
+      // Advance past 1.5s backoff -> refetch 3 (server now says AVAILABLE)
+      await act(async () => {
+        vi.advanceTimersByTime(1600);
+        await Promise.resolve();
+      });
+      expect(screen.getByRole('button', { name: /Hold component/i })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

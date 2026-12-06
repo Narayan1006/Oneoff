@@ -1,0 +1,9 @@
+{
+  "name": "oneoff-e2e",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@axe-core/playwright": "^4.10.1",
+    "playwright": "1.51.1"
+  }
+}

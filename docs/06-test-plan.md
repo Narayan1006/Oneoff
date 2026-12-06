@@ -39,7 +39,7 @@
 | **FR-25** | Integration | `AiTweakControllerIT.ownerTweakCreatesVersionedZipAndNonOwnerReturns403` | Testcontainers (Mock ChatModel) |
 | **FR-26** | Integration | `AiUploadHelperIT.adminGetsMetadataSuggestionsAndMemberGets403` | Testcontainers (Mock ChatModel) |
 | **FR-27** | Unit / Integration | `AiBudgetServiceTest.blocksRequestsAfterDailyTokenCap` | JUnit 5 + Testcontainers |
-| **FR-28** | Frontend | `AppFlows.test.tsx` (feed, detail, My Components, AI search, admin, a11y/empty/error states) | Vitest + RTL / CI |
+| **FR-28** | Frontend | `App.test.tsx` (7), `PublicPages.test.tsx` (7), `ClaimFlows.test.tsx` (8) + Playwright `e2e/smoke.mjs` (axe a11y + 2-user hold contention) | Vitest + RTL / Playwright Docker / CI |
 | **FR-29** | Integration | `ErrorFormatIT.allErrorStatusesReturnStandardJsonWithRequestId` | Testcontainers / CI |
 | **NFR-1** | Integration | `ClaimConcurrencyIT.hundredDifferentUsersHoldSameComponentAllowsExactlyOne` | Testcontainers / CI |
 | **NFR-2** | Integration | `ClaimConcurrencyIT.oneUserFiveParallelHoldsAllowsExactlyOne` & `rollingQuotaOfThreeEnforcedAcrossWindowAndClockAdvance` | Testcontainers / CI |

@@ -441,22 +441,28 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken));
         Delivery delivery = deliveryRepository.findByComponentId(comp.getId()).orElseThrow();
 
+        String origImgKey = storageService.savePrivateFile("pngbytes".getBytes(StandardCharsets.UTF_8), ".png");
+        comp = componentRepository.findById(comp.getId()).orElseThrow();
+
         java.nio.file.Path privateRoot = storageService.getPrivateRoot();
-        java.nio.file.Path oldOrphan = privateRoot.resolve("orphan-old-" + UUID.randomUUID() + ".zip");
-        java.nio.file.Path freshOrphan = privateRoot.resolve("orphan-fresh-" + UUID.randomUUID() + ".zip");
+        java.nio.file.Path deliveriesRoot = storageService.getPrivateDeliveriesRoot();
+        java.nio.file.Path oldOrphan = deliveriesRoot.resolve("orphan-old-" + UUID.randomUUID() + ".zip");
+        java.nio.file.Path freshOrphan = deliveriesRoot.resolve("orphan-fresh-" + UUID.randomUUID() + ".zip");
         java.nio.file.Files.writeString(oldOrphan, "stale");
         java.nio.file.Files.writeString(freshOrphan, "fresh");
-        java.nio.file.Files.setLastModifiedTime(
-            oldOrphan,
-            java.nio.file.attribute.FileTime.from(Instant.now().minusSeconds(7200))
-        );
+        java.nio.file.attribute.FileTime twoHoursAgo = java.nio.file.attribute.FileTime.from(Instant.now().minusSeconds(7200));
+        java.nio.file.Files.setLastModifiedTime(oldOrphan, twoHoursAgo);
+        // Age component source zip and original screenshot in privateRoot to 2 hours ago
+        java.nio.file.Files.setLastModifiedTime(privateRoot.resolve(comp.getSourceZipPath()), twoHoursAgo);
+        java.nio.file.Files.setLastModifiedTime(privateRoot.resolve(origImgKey), twoHoursAgo);
 
         int removed = deliveryService.cleanupOrphanDeliveryFiles(3600);
         assertThat(removed).isGreaterThanOrEqualTo(1);
         assertThat(java.nio.file.Files.exists(oldOrphan)).isFalse();
         assertThat(java.nio.file.Files.exists(freshOrphan)).isTrue();
-        assertThat(java.nio.file.Files.exists(privateRoot.resolve(delivery.getFilePath()))).isTrue();
+        assertThat(java.nio.file.Files.exists(storageService.resolveDeliverySafe(delivery.getFilePath()))).isTrue();
         assertThat(java.nio.file.Files.exists(privateRoot.resolve(comp.getSourceZipPath()))).isTrue();
+        assertThat(java.nio.file.Files.exists(privateRoot.resolve(origImgKey))).isTrue();
     }
 
     private void runParallelDownloadRace(int threads) throws Exception {
@@ -478,7 +484,7 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
         }
 
         long zipCountBefore;
-        try (var files = java.nio.file.Files.list(storageService.getPrivateRoot())) {
+        try (var files = java.nio.file.Files.list(storageService.getPrivateDeliveriesRoot())) {
             zipCountBefore = files.filter(p -> p.getFileName().toString().endsWith(".zip")).count();
         }
         ready.await();
@@ -496,9 +502,10 @@ class DeliveryAndAuditIT extends AbstractIntegrationTest {
         pool.shutdown();
 
         Delivery delivery = deliveryRepository.findByComponentId(comp.getId()).orElseThrow();
+        assertThat(delivery.getFilePath()).startsWith("deliveries/");
         assertThat(deliveryRepository.findAll()).hasSize(1);
         assertThat(downloadRepository.countByDeliveryId(delivery.getId())).isEqualTo(threads);
-        try (var files = java.nio.file.Files.list(storageService.getPrivateRoot())) {
+        try (var files = java.nio.file.Files.list(storageService.getPrivateDeliveriesRoot())) {
             long zipCountAfter = files.filter(p -> p.getFileName().toString().endsWith(".zip")).count();
             // Exactly 1 winning delivery zip added (loser files cleaned up)
             assertThat(zipCountAfter).isEqualTo(zipCountBefore + 1);

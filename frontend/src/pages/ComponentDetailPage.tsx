@@ -1,5 +1,7 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiClient, type ApiClient } from '../api/client';
+import { mapApiError, type MappedErrorInfo } from '../api/errors';
 import { useAuth } from '../auth/authContext';
 import { Countdown } from '../components/Countdown';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
@@ -17,19 +19,97 @@ function formatLocalDateTime(iso: string | null): string {
 
 export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageProps) {
   const { id = '' } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, quota, refreshQuota } = useAuth();
 
   const { data: item, isLoading, error, retry } = useAbortableQuery(
     (signal) => client.getComponent(id, signal),
     [client, id],
   );
 
-  const quotaQuery = useAbortableQuery(
-    (signal) => (user ? client.getMyQuota(signal) : Promise.resolve(null)),
-    [client, user?.id],
-  );
+  const [countdownHitZero, setCountdownHitZero] = useState<boolean>(false);
+  const [holdPending, setHoldPending] = useState<boolean>(false);
+  const [holdSuccess, setHoldSuccess] = useState<string | null>(null);
+  const [holdError, setHoldError] = useState<MappedErrorInfo | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
 
-  if (isLoading) {
+  const backoffAttemptRef = useRef<number>(0);
+  const statusRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setCountdownHitZero(false);
+    backoffAttemptRef.current = 0;
+  }, [id]);
+
+  // If client countdown reached zero but server still says UPCOMING, retry with small backoff.
+  useEffect(() => {
+    if (!countdownHitZero || !item || item.status !== 'UPCOMING') {
+      return;
+    }
+    const delays = [1500, 3000, 5000];
+    const delay = delays[Math.min(backoffAttemptRef.current, delays.length - 1)];
+    const timer = window.setTimeout(() => {
+      backoffAttemptRef.current += 1;
+      retry();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [countdownHitZero, item, retry]);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setTimeout(() => {
+      if (mountedRef.current) setCooldownSeconds((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldownSeconds]);
+
+  useEffect(() => {
+    if ((holdSuccess || holdError) && statusRef.current) {
+      statusRef.current.focus();
+    }
+  }, [holdSuccess, holdError]);
+
+  const handleReachZero = useCallback(() => {
+    setCountdownHitZero(true);
+    retry();
+  }, [retry]);
+
+  async function handleHold() {
+    if (!item || holdPending || cooldownSeconds > 0) return;
+    setHoldPending(true);
+    setHoldError(null);
+    setHoldSuccess(null);
+
+    try {
+      await client.placeHold(item.id);
+      if (!mountedRef.current) return;
+      await refreshQuota();
+      retry();
+      if (!mountedRef.current) return;
+      setHoldSuccess('Hold placed for 10 minutes. Confirm or cancel in the banner above.');
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const mapped = mapApiError(err);
+      setHoldError(mapped);
+      if (mapped.retryAfterSeconds) {
+        setCooldownSeconds(mapped.retryAfterSeconds);
+      }
+      if (err && typeof err === 'object' && 'code' in err && (err as { code: string }).code === 'COMPONENT_UNAVAILABLE') {
+        retry();
+      }
+    } finally {
+      if (mountedRef.current) setHoldPending(false);
+    }
+  }
+
+  if (isLoading && !item) {
     return (
       <div className="mx-auto max-w-4xl space-y-6 pt-8" aria-label="Loading component details">
         <div className="aspect-[4/3] w-full animate-pulse rounded-xl bg-surface-muted" />
@@ -60,6 +140,8 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
       </div>
     );
   }
+
+  const canHold = Boolean(user) && item.status === 'AVAILABLE' && !holdPending && cooldownSeconds === 0;
 
   return (
     <article className="mx-auto max-w-4xl space-y-8 pt-8">
@@ -105,7 +187,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
             </ul>
           )}
 
-          <div className="rounded-xl border border-border bg-surface-elevated p-4 space-y-3">
+          <div className="space-y-3 rounded-xl border border-border bg-surface-elevated p-4">
             <div className="text-sm font-medium text-ink">
               {item.status === 'ACQUIRED' && (
                 <span>Acquired by @{item.acquiredBy ?? 'owner'}</span>
@@ -114,7 +196,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
               {item.status === 'UPCOMING' && (
                 <div className="space-y-1">
                   <div>Dropping soon</div>
-                  <Countdown targetIso={item.dropAt} />
+                  <Countdown targetIso={item.dropAt} onReachZero={handleReachZero} />
                   <p className="text-xs text-ink-muted">
                     Local drop time: {formatLocalDateTime(item.dropAt)}
                   </p>
@@ -123,27 +205,55 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
               {item.status === 'HELD' && <span className="text-ink-muted">Currently held</span>}
             </div>
 
-            {user && quotaQuery.data && (
+            {user && quota && (
               <p className="text-xs text-ink-muted">
-                Your 7-day quota: {quotaQuery.data.used} / {quotaQuery.data.limit} claims used
+                {quota.used} of {quota.limit} claims used this week
               </p>
             )}
 
             <button
               type="button"
-              disabled
-              className="w-full cursor-not-allowed rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink opacity-50"
+              disabled={!canHold}
+              onClick={() => void handleHold()}
+              className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Hold component
+              {holdPending
+                ? 'Placing hold…'
+                : cooldownSeconds > 0
+                  ? `Retry in ${cooldownSeconds}s`
+                  : 'Hold component'}
             </button>
 
             {!user && (
               <p className="text-center text-xs text-ink-muted">
                 <Link to="/login" className="font-medium text-ink underline underline-offset-4">
                   Log in to claim
-                </Link>{' '}
-                (claim actions arrive in the next step).
+                </Link>
               </p>
+            )}
+
+            {(holdSuccess || holdError) && (
+              <div
+                ref={statusRef}
+                tabIndex={-1}
+                role="status"
+                aria-live="polite"
+                className="rounded-lg border border-border bg-surface px-3 py-2 text-xs outline-none"
+              >
+                {holdError ? (
+                  <div className="text-danger space-y-1">
+                    <p className="font-medium">{holdError.title}</p>
+                    <p>{holdError.message}</p>
+                    {holdError.actionTo && holdError.actionLabel && (
+                      <Link to={holdError.actionTo} className="inline-block underline">
+                        {holdError.actionLabel}
+                      </Link>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-success">{holdSuccess}</p>
+                )}
+              </div>
             )}
           </div>
         </div>

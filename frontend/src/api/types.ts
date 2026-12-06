@@ -4,6 +4,8 @@ export type ComponentStatus = 'UPCOMING' | 'AVAILABLE' | 'HELD' | 'ACQUIRED';
 
 export type ComponentCategory = 'navbar' | 'footer' | 'hero' | 'card' | 'form' | 'other';
 
+export type ClaimState = 'HELD' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED';
+
 export interface RegisterRequest {
   email: string;
   handle: string;
@@ -57,6 +59,22 @@ export interface ComponentPage {
   totalPages: number;
 }
 
+export interface ClaimResponse {
+  id: string;
+  componentId: string;
+  userId: string;
+  state: ClaimState;
+  expiresAt: string;
+  createdAt: string;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+}
+
+export interface ConfirmResult {
+  claim: ClaimResponse;
+  idempotentReplay: boolean;
+}
+
 export interface QuotaResponse {
   used: number;
   limit: number;
@@ -66,6 +84,16 @@ export interface QuotaResponse {
     componentId: string;
     expiresAt: string;
   } | null;
+}
+
+export interface OwnedComponentSummary {
+  id: string;
+  title: string;
+  category: string;
+  version: number;
+  createdAt: string;
+  downloadCount: number;
+  licenseId: string | null;
 }
 
 export interface ApiErrorBody {

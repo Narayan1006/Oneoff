@@ -172,7 +172,7 @@ public class DeliveryService {
         Delivery delivery = deliveryRepository.findByClaimId(verified.claim().getId())
             .orElseGet(() -> buildAndPersistDelivery(verified.component(), verified.claim(), verified.ownerHandle()));
 
-        Path zipPath = storageService.resolveSafe(storageService.getPrivateRoot(), delivery.getFilePath());
+        Path zipPath = storageService.resolveDeliverySafe(delivery.getFilePath());
         try {
             long size = Files.size(zipPath);
             return new PreparedDownload(delivery, verified.component(), zipPath, size);
@@ -252,11 +252,12 @@ public class DeliveryService {
         Instant now = Instant.now(clock);
         LocalDate issuedDate = LocalDate.ofInstant(now, ZoneOffset.UTC);
 
-        String targetKey = UUID.randomUUID() + ".zip";
-        Path targetPath = storageService.resolveSafe(storageService.getPrivateRoot(), targetKey);
+        String filename = UUID.randomUUID() + ".zip";
+        String targetKey = "deliveries/" + filename;
+        Path targetPath = storageService.resolveDeliverySafe(targetKey);
         Path tempZip = null;
         try {
-            tempZip = Files.createTempFile(storageService.getPrivateRoot(), "delivery-", ".zip.tmp");
+            tempZip = Files.createTempFile(storageService.getPrivateDeliveriesRoot(), "delivery-", ".zip.tmp");
             buildPersonalizedZip(sourcePath, tempZip, component, ownerHandle, licenseId, issuedDate, 1);
             String sha256 = computeFileSha256(tempZip);
             Files.move(tempZip, targetPath, StandardCopyOption.REPLACE_EXISTING);
@@ -452,14 +453,15 @@ public class DeliveryService {
     }
 
     /**
-     * Deletes unreferenced .zip / .zip.tmp files in privateRoot older than {@code gracePeriodSeconds}.
-     * Recovers from crashes that occurred after writing a delivery zip but before the DB insert committed.
+     * Deletes unreferenced .zip / .zip.tmp files ONLY inside {@code privateRoot/deliveries/}
+     * older than {@code gracePeriodSeconds}. Component source zips and original screenshots in
+     * {@code privateRoot} are never scanned, and any referenced file is skipped.
      */
     @Transactional(readOnly = true)
     public int cleanupOrphanDeliveryFiles(long gracePeriodSeconds) {
         Instant cutoff = Instant.now(clock).minusSeconds(gracePeriodSeconds);
         int deleted = 0;
-        try (var stream = Files.list(storageService.getPrivateRoot())) {
+        try (var stream = Files.list(storageService.getPrivateDeliveriesRoot())) {
             for (Path file : stream.toList()) {
                 if (!Files.isRegularFile(file)) {
                     continue;
@@ -472,8 +474,12 @@ public class DeliveryService {
                 if (!modified.isBefore(cutoff)) {
                     continue;
                 }
+                String deliveryKey = "deliveries/" + name;
                 if (name.endsWith(".zip")
-                    && (componentRepository.existsBySourceZipPath(name) || deliveryRepository.existsByFilePath(name))) {
+                    && (componentRepository.existsBySourceZipPath(name)
+                        || componentRepository.existsBySourceZipPath(deliveryKey)
+                        || deliveryRepository.existsByFilePath(deliveryKey)
+                        || deliveryRepository.existsByFilePath(name))) {
                     continue;
                 }
                 if (Files.deleteIfExists(file)) {
@@ -481,7 +487,7 @@ public class DeliveryService {
                 }
             }
         } catch (IOException e) {
-            log.warn("Failed to scan privateRoot for orphan delivery files", e);
+            log.warn("Failed to scan privateDeliveriesRoot for orphan delivery files", e);
         }
         return deleted;
     }

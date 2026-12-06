@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 public class StorageService {
 
     private final Path privateRoot;
+    private final Path privateDeliveriesRoot;
     private final Path publicPreviewRoot;
 
     public StorageService(
@@ -18,8 +19,10 @@ public class StorageService {
         @Value("${oneoff.storage.public-preview-root}") String publicPreviewRootDir
     ) throws IOException {
         this.privateRoot = Path.of(privateRootDir).toAbsolutePath().normalize();
+        this.privateDeliveriesRoot = this.privateRoot.resolve("deliveries").normalize();
         this.publicPreviewRoot = Path.of(publicPreviewRootDir).toAbsolutePath().normalize();
         Files.createDirectories(this.privateRoot);
+        Files.createDirectories(this.privateDeliveriesRoot);
         Files.createDirectories(this.publicPreviewRoot);
     }
 
@@ -57,8 +60,24 @@ public class StorageService {
         return resolved;
     }
 
+    /**
+     * Resolves a delivery key stored as either {@code deliveries/<filename>} (current layout)
+     * or {@code <filename>} (legacy root layout) while preventing path traversal.
+     */
+    public Path resolveDeliverySafe(String key) {
+        if (key != null && key.startsWith("deliveries/")) {
+            String filename = key.substring("deliveries/".length());
+            return resolveSafe(privateDeliveriesRoot, filename);
+        }
+        return resolveSafe(privateRoot, key);
+    }
+
     public Path getPrivateRoot() {
         return privateRoot;
+    }
+
+    public Path getPrivateDeliveriesRoot() {
+        return privateDeliveriesRoot;
     }
 
     public Path getPublicPreviewRoot() {

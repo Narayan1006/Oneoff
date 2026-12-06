@@ -3,6 +3,7 @@ target/
 backend/target/
 frontend/node_modules/
 frontend/dist/
+e2e/node_modules/
 *.log
 .DS_Store
 Thumbs.db

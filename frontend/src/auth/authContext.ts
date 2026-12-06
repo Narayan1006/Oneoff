@@ -1,12 +1,14 @@
 import { createContext, useContext } from 'react';
-import type { LoginRequest, MeResponse, RegisterRequest } from '../api/types';
+import type { LoginRequest, MeResponse, QuotaResponse, RegisterRequest } from '../api/types';
 
 export interface AuthContextValue {
   user: MeResponse | null;
+  quota: QuotaResponse | null;
   isLoading: boolean;
   login(payload: LoginRequest): Promise<MeResponse>;
   register(payload: RegisterRequest): Promise<MeResponse>;
   logout(): Promise<void>;
+  refreshQuota(signal?: AbortSignal): Promise<QuotaResponse | null>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
