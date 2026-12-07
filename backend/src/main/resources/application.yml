@@ -66,6 +66,8 @@ oneoff:
     dark-opacity: ${WATERMARK_DARK_OPACITY:0.30}
     angle-degrees: ${WATERMARK_ANGLE_DEGREES:-30}
     offset-px: ${WATERMARK_OFFSET_PX:2}
+    step-x-gap: ${WATERMARK_STEP_X_GAP:60}
+    step-y-multiplier: ${WATERMARK_STEP_Y_MULTIPLIER:3}
   drops:
     per-day: ${DROPS_PER_DAY:2}
     time-local: "${DROPS_TIME_LOCAL:20:00}"

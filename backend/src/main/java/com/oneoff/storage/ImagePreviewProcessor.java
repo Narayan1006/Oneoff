@@ -41,6 +41,8 @@ public class ImagePreviewProcessor {
     private final float watermarkDarkOpacity;
     private final double watermarkAngleDegrees;
     private final int watermarkOffsetPx;
+    private final int watermarkStepXGap;
+    private final int watermarkStepYMultiplier;
 
     public ImagePreviewProcessor(
         long maxFileBytes,
@@ -53,7 +55,7 @@ public class ImagePreviewProcessor {
         float watermarkOpacity
     ) {
         this(maxFileBytes, maxInputWidth, maxInputHeight, maxInputPixels, previewMaxWidth, jpegQuality,
-            watermarkText, watermarkOpacity, 0.30f, -30.0, 2);
+            watermarkText, watermarkOpacity, 0.30f, -30.0, 2, 60, 3);
     }
 
     @Autowired
@@ -68,7 +70,9 @@ public class ImagePreviewProcessor {
         @Value("${oneoff.watermark.opacity:0.35}") float watermarkOpacity,
         @Value("${oneoff.watermark.dark-opacity:0.30}") float watermarkDarkOpacity,
         @Value("${oneoff.watermark.angle-degrees:-30}") double watermarkAngleDegrees,
-        @Value("${oneoff.watermark.offset-px:2}") int watermarkOffsetPx
+        @Value("${oneoff.watermark.offset-px:2}") int watermarkOffsetPx,
+        @Value("${oneoff.watermark.step-x-gap:60}") int watermarkStepXGap,
+        @Value("${oneoff.watermark.step-y-multiplier:3}") int watermarkStepYMultiplier
     ) {
         if (watermarkText == null || watermarkText.isBlank()) {
             throw new IllegalArgumentException("oneoff.watermark.text must not be blank");
@@ -84,6 +88,8 @@ public class ImagePreviewProcessor {
         this.watermarkDarkOpacity = Math.clamp(watermarkDarkOpacity, 0.05f, 0.9f);
         this.watermarkAngleDegrees = Math.clamp(watermarkAngleDegrees, -85.0, 85.0);
         this.watermarkOffsetPx = Math.clamp(watermarkOffsetPx, 1, 6);
+        this.watermarkStepXGap = Math.clamp(watermarkStepXGap, 20, 400);
+        this.watermarkStepYMultiplier = Math.clamp(watermarkStepYMultiplier, 2, 10);
     }
 
     public ProcessedImage process(InputStream rawStream) {
@@ -153,8 +159,8 @@ public class ImagePreviewProcessor {
 
             FontMetrics fm = g.getFontMetrics();
             int textW = Math.max(80, fm.stringWidth(watermarkText));
-            int stepX = textW + 60;
-            int stepY = fontSize * 3;
+            int stepX = textW + watermarkStepXGap;
+            int stepY = fontSize * watermarkStepYMultiplier;
 
             AffineTransform orig = g.getTransform();
             g.rotate(Math.toRadians(watermarkAngleDegrees), image.getWidth() / 2.0, image.getHeight() / 2.0);

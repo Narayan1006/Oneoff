@@ -94,9 +94,11 @@ const SLUG_CONFIG = {
     widthPx: 960,
   },
   '16-metric-sparkline-cards': {
-    backdrop: '#0F1013',
+    backdrop: '#0B0C0E',
     scale: 1.48,
-    widthPx: 896,
+    widthPx: 940,
+    scene: 'dark-metrics-frame',
+    cardFrame: true,
   },
   '17-team-member-card': {
     backdrop: '#E0E5DC',
@@ -104,8 +106,8 @@ const SLUG_CONFIG = {
     widthPx: 384,
   },
   '18-signin-passkey-form': {
-    backdrop: '#E6EDF6',
-    scale: 2.35,
+    backdrop: '#EDE3EA',
+    scale: 2.25,
     widthPx: 448,
   },
   '19-onboarding-stepper': {
@@ -175,12 +177,12 @@ function QuietScene({ scene }) {
   }
   if (scene === 'slate-console') {
     return (
-      <div className="bg-slate-50 py-14 pl-96 pr-10 text-slate-900">
+      <div className="bg-slate-50 px-10 pb-10 pt-72 text-slate-900">
         <p className="font-mono text-xs uppercase tracking-widest text-blue-700">Regional Control Plane</p>
-        <h2 className="mt-2 max-w-md text-2xl font-bold tracking-tight">
+        <h2 className="mt-2 max-w-lg text-2xl font-bold tracking-tight">
           Inspect cluster health and edge routing rules.
         </h2>
-        <p className="mt-2 max-w-md text-sm text-slate-600">
+        <p className="mt-2 max-w-lg text-sm text-slate-600">
           Audit streams and regional failover policies stay synchronized across every workspace.
         </p>
       </div>
@@ -208,12 +210,12 @@ function QuietScene({ scene }) {
   }
   if (scene === 'forest-dispatch') {
     return (
-      <div className="bg-[#1B3E2F] px-10 py-14 text-[#F7F4EA]">
-        <p className="font-mono text-xs uppercase tracking-widest text-[#FDE68A]">Autumn Herbarium</p>
+      <div className="bg-[#F7F4EA] px-10 py-16 text-[#143326]">
+        <p className="font-mono text-xs uppercase tracking-widest text-[#1B4332]">Autumn Herbarium</p>
         <h2 className="mt-3 max-w-md text-3xl font-semibold tracking-tight">
           Pressed coastal specimens from Hokkaido and Maine.
         </h2>
-        <p className="mt-3 max-w-md text-sm leading-relaxed text-[#D5E2DA]">
+        <p className="mt-3 max-w-md text-sm leading-relaxed text-[#2D4A3E]">
           Catalogued with field coordinates, elevation notes, and archival paper recipes.
         </p>
       </div>
@@ -330,12 +332,32 @@ export default function HarnessApp() {
         }
       >
         {isFooter && cfg.scene && <QuietScene scene={cfg.scene} />}
-        <div data-seed-component={slug} className="flex w-full justify-center">
-          <Suspense fallback={<div className="p-8 text-sm text-stone-500">Loading component…</div>}>
-            <LazyComponent {...props} />
-          </Suspense>
-        </div>
-        {!isFooter && cfg.scene && <QuietScene scene={cfg.scene} />}
+        {cfg.scene === 'dark-metrics-frame' ? (
+          <div className="bg-[#141418] p-10 text-zinc-200">
+            <div className="mb-6 flex items-baseline justify-between border-b border-zinc-800 pb-4">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">Cluster Telemetry</p>
+                <h2 className="mt-1 text-xl font-semibold text-white">Last 24 hours · EU &amp; US edge</h2>
+              </div>
+              <span className="font-mono text-xs text-emerald-400">28 nodes reporting</span>
+            </div>
+            <div data-seed-component={slug} className="flex w-full justify-center">
+              <Suspense fallback={<div className="p-8 text-sm text-stone-500">Loading component…</div>}>
+                <LazyComponent {...props} />
+              </Suspense>
+            </div>
+            <p className="mt-6 border-t border-zinc-800 pt-4 font-mono text-xs text-zinc-400">
+              Sampling interval: 60s · Rolling 30-day SLO window
+            </p>
+          </div>
+        ) : (
+          <div data-seed-component={slug} className="flex w-full justify-center">
+            <Suspense fallback={<div className="p-8 text-sm text-stone-500">Loading component…</div>}>
+              <LazyComponent {...props} />
+            </Suspense>
+          </div>
+        )}
+        {!isFooter && cfg.scene && cfg.scene !== 'dark-metrics-frame' && <QuietScene scene={cfg.scene} />}
       </div>
     </div>
   );
