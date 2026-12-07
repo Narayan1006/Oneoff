@@ -17,6 +17,21 @@ function formatLocalDateTime(iso: string | null): string {
   return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+function QuotaDots({ used, limit }: { used: number; limit: number }) {
+  return (
+    <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+      {Array.from({ length: limit }).map((_, idx) => (
+        <span
+          key={idx}
+          className={`h-2.5 w-2.5 rounded-full border ${
+            idx < used ? 'border-accent-detail bg-accent' : 'border-border bg-surface'
+          }`}
+        />
+      ))}
+    </span>
+  );
+}
+
 export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageProps) {
   const { id = '' } = useParams<{ id: string }>();
   const { user, quota, refreshQuota } = useAuth();
@@ -48,7 +63,6 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
     backoffAttemptRef.current = 0;
   }, [id]);
 
-  // If client countdown reached zero but server still says UPCOMING, retry with small backoff.
   useEffect(() => {
     if (!countdownHitZero || !item || item.status !== 'UPCOMING') {
       return;
@@ -93,7 +107,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
       await refreshQuota();
       retry();
       if (!mountedRef.current) return;
-      setHoldSuccess('Hold placed for 10 minutes. Confirm or cancel in the banner above.');
+      setHoldSuccess('Hold placed for 10 minutes. Confirm or cancel in the banner below.');
     } catch (err) {
       if (!mountedRef.current) return;
       const mapped = mapApiError(err);
@@ -111,28 +125,32 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
 
   if (isLoading && !item) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6 pt-8" aria-label="Loading component details">
-        <div className="aspect-[4/3] w-full animate-pulse rounded-xl bg-surface-muted" />
-        <div className="h-8 w-1/2 animate-pulse rounded bg-surface-muted" />
-        <div className="h-20 w-full animate-pulse rounded bg-surface-muted" />
+      <div className="space-y-8 pt-10" aria-label="Loading component details">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+          <div className="aspect-[4/3] animate-pulse rounded-[20px] bg-surface-muted md:col-span-7" />
+          <div className="space-y-4 md:col-span-5">
+            <div className="h-8 w-2/3 animate-pulse rounded bg-surface-muted" />
+            <div className="h-24 w-full animate-pulse rounded bg-surface-muted" />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error || !item) {
     return (
-      <div className="mx-auto max-w-2xl pt-12">
-        <div role="alert" className="rounded-xl border border-danger/20 bg-danger-bg p-6 text-sm text-danger">
-          <p className="font-medium">Could not load this component.</p>
-          <div className="mt-4 flex gap-3">
+      <div className="mx-auto max-w-xl pt-16">
+        <div role="alert" className="rounded-[20px] border border-danger/20 bg-danger-bg p-8 text-sm text-danger">
+          <p className="text-base font-medium">Could not load this component.</p>
+          <div className="mt-5 flex gap-3">
             <button
               type="button"
               onClick={retry}
-              className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+              className="rounded-full bg-accent px-5 py-2 text-xs font-semibold text-accent-ink hover:bg-accent-hover"
             >
               Retry
             </button>
-            <Link to="/" className="rounded-lg border border-border bg-surface-elevated px-4 py-2 text-xs font-medium text-ink">
+            <Link to="/" className="rounded-full border border-border bg-surface-elevated px-5 py-2 text-xs font-medium text-ink">
               Back to drops
             </Link>
           </div>
@@ -144,34 +162,34 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
   const canHold = Boolean(user) && item.status === 'AVAILABLE' && !holdPending && cooldownSeconds === 0;
 
   return (
-    <article className="mx-auto max-w-4xl space-y-8 pt-8">
+    <article className="space-y-8 pt-10">
       <div>
         <Link to="/" className="text-sm font-medium text-ink-muted hover:text-ink">
           ← Back to drops
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-5">
-        <div className="md:col-span-3">
-          <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-border bg-surface-muted">
+      <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+        <div className="md:col-span-7">
+          <div className="aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated">
             <img
               src={client.getPreviewUrl(item.previewUrl)}
               alt={`${item.title} watermarked preview`}
               className="h-full w-full object-cover"
             />
           </div>
-          <p className="mt-2 text-xs text-ink-muted">
+          <p className="mt-3 text-xs text-ink-muted">
             Watermarked public preview. Source archive is delivered only to the single verified owner.
           </p>
         </div>
 
-        <div className="space-y-5 md:col-span-2">
+        <div className="space-y-6 md:col-span-5">
           <div>
-            <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs text-ink-muted">
+            <span className="rounded-full border border-border bg-surface-elevated px-3 py-0.5 font-mono text-xs text-ink-muted">
               {item.category}
             </span>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink">{item.title}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">{item.description}</p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">{item.title}</h1>
+            <p className="mt-3 text-base leading-relaxed text-ink-muted">{item.description}</p>
           </div>
 
           {item.tags.length > 0 && (
@@ -179,25 +197,36 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
               {item.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-xs text-ink-muted"
+                  className="rounded-full bg-surface-muted px-3 py-0.5 font-mono text-xs text-ink-muted"
                 >
-                  #{tag}
+                  {tag}
                 </li>
               ))}
             </ul>
           )}
 
-          <div className="space-y-3 rounded-xl border border-border bg-surface-elevated p-4">
+          <div className="space-y-4 rounded-[20px] border border-border bg-surface-elevated p-6">
             <div className="text-sm font-medium text-ink">
               {item.status === 'ACQUIRED' && (
-                <span>Acquired by @{item.acquiredBy ?? 'owner'}</span>
+                <span>
+                  Acquired by <span className="font-serif text-lg italic">@{item.acquiredBy ?? 'owner'}</span>
+                </span>
               )}
-              {item.status === 'AVAILABLE' && <span className="text-success">Live now — Available</span>}
+              {item.status === 'AVAILABLE' && (
+                <span className="inline-flex items-center gap-2 text-ink">
+                  <span className="h-2 w-2 rounded-full bg-accent-detail" aria-hidden="true" />
+                  Live now — Available
+                </span>
+              )}
               {item.status === 'UPCOMING' && (
-                <div className="space-y-1">
-                  <div>Dropping soon</div>
-                  <Countdown targetIso={item.dropAt} onReachZero={handleReachZero} />
-                  <p className="text-xs text-ink-muted">
+                <div className="space-y-1.5">
+                  <div className="text-ink-muted">Dropping soon</div>
+                  <Countdown
+                    targetIso={item.dropAt}
+                    onReachZero={handleReachZero}
+                    className="font-mono text-2xl font-medium tabular-nums text-ink"
+                  />
+                  <p className="font-mono text-xs tabular-nums text-ink-muted">
                     Local drop time: {formatLocalDateTime(item.dropAt)}
                   </p>
                 </div>
@@ -206,16 +235,19 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
             </div>
 
             {user && quota && (
-              <p className="text-xs text-ink-muted">
-                {quota.used} of {quota.limit} claims used this week
-              </p>
+              <div className="flex items-center gap-2.5 text-xs text-ink-muted">
+                <QuotaDots used={quota.used} limit={quota.limit} />
+                <span className="tabular-nums">
+                  {quota.used} of {quota.limit} claims used this week
+                </span>
+              </div>
             )}
 
             <button
               type="button"
               disabled={!canHold}
               onClick={() => void handleHold()}
-              className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {holdPending
                 ? 'Placing hold…'
@@ -238,11 +270,11 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
                 tabIndex={-1}
                 role="status"
                 aria-live="polite"
-                className="rounded-lg border border-border bg-surface px-3 py-2 text-xs outline-none"
+                className="rounded-[12px] border border-border bg-surface px-4 py-3 text-xs outline-none"
               >
                 {holdError ? (
-                  <div className="text-danger space-y-1">
-                    <p className="font-medium">{holdError.title}</p>
+                  <div className="space-y-1 text-danger">
+                    <p className="font-semibold">{holdError.title}</p>
                     <p>{holdError.message}</p>
                     {holdError.actionTo && holdError.actionLabel && (
                       <Link to={holdError.actionTo} className="inline-block underline">

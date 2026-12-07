@@ -70,8 +70,6 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
     } catch (err) {
       if (!mountedRef.current) return;
       if (err instanceof ApiError) {
-        // Definitive 4xx business error: clear attempt so next click starts a fresh attempt with a new key.
-        // Exception: 503/408/network error keeps the SAME key for safe retry.
         if (err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429) {
           attemptManagerRef.current.clearAttempt(attemptId);
         }
@@ -117,23 +115,27 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
   return (
     <aside
       aria-label="Active hold banner"
-      className="border-b border-border bg-surface-muted px-4 py-3"
+      className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-[680px] -translate-x-1/2 rounded-full border border-border bg-surface-elevated px-5 py-3 shadow-[0_10px_30px_rgba(28,26,20,0.10)]"
     >
-      <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {activeHold ? (
           <>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="font-semibold text-ink">Active hold</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                <span className="h-2 w-2 rounded-full bg-accent-detail" aria-hidden="true" />
+                Active hold
+              </span>
               <Link
                 to={`/components/${activeHold.componentId}`}
-                className="font-medium text-ink underline underline-offset-4"
+                className="text-xs font-medium text-ink-muted underline underline-offset-4 hover:text-ink"
               >
-                View component
+                View
               </Link>
               <Countdown
                 targetIso={activeHold.expiresAt}
                 labelPrefix="Expires in"
                 onReachZero={() => void refreshQuota()}
+                className="font-mono text-base font-semibold tabular-nums text-ink"
               />
             </div>
 
@@ -142,7 +144,7 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
                 type="button"
                 disabled={pendingAction !== null || cooldownSeconds > 0}
                 onClick={() => void handleConfirm()}
-                className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+                className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
               >
                 {pendingAction === 'confirm'
                   ? 'Confirming…'
@@ -156,7 +158,7 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
                   type="button"
                   disabled={pendingAction !== null}
                   onClick={() => setConfirmingCancel(true)}
-                  className="rounded-md border border-border bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface disabled:opacity-50"
+                  className="px-2 py-1 text-xs font-medium text-ink-muted hover:text-ink disabled:opacity-50"
                 >
                   Cancel hold
                 </button>
@@ -166,7 +168,7 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
                     type="button"
                     disabled={pendingAction !== null}
                     onClick={() => void handleCancel()}
-                    className="rounded-md bg-danger px-2.5 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                    className="rounded-full bg-danger px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
                   >
                     {pendingAction === 'cancel' ? 'Cancelling…' : 'Yes, cancel'}
                   </button>
@@ -174,7 +176,7 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
                     type="button"
                     disabled={pendingAction !== null}
                     onClick={() => setConfirmingCancel(false)}
-                    className="rounded-md border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-ink"
+                    className="px-2 py-1 text-xs font-medium text-ink-muted hover:text-ink"
                   >
                     Keep
                   </button>
@@ -183,10 +185,10 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
             </div>
           </>
         ) : (
-          <div className="flex items-center justify-between w-full text-sm">
-            <span>{statusMessage}</span>
-            <Link to="/me/components" className="font-medium text-ink underline underline-offset-4">
-              Go to My Components
+          <div className="flex w-full items-center justify-between gap-3 text-xs sm:text-sm">
+            <span className="text-ink">{statusMessage}</span>
+            <Link to="/me/components" className="shrink-0 font-medium text-ink underline underline-offset-4">
+              My Components
             </Link>
           </div>
         )}
@@ -198,7 +200,7 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
           tabIndex={-1}
           role="status"
           aria-live="polite"
-          className="mx-auto mt-2 max-w-5xl rounded-md border border-border bg-surface-elevated px-3 py-2 text-xs text-ink outline-none"
+          className="mt-2 rounded-[12px] border border-border bg-surface px-3 py-1.5 text-xs text-ink outline-none"
         >
           {errorInfo ? (
             <span className="text-danger">

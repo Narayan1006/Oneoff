@@ -72,7 +72,7 @@ describe('Step 2: Public drop feed, countdown, and component detail page', () =>
     expect(screen.getByRole('heading', { name: 'Acquired' })).toBeInTheDocument();
     expect(screen.getByText('Live Hero')).toBeInTheDocument();
     expect(screen.getByText('Upcoming Navbar')).toBeInTheDocument();
-    expect(screen.getByText('Acquired by @alice_dev')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Acquired by @alice_dev')).toBeInTheDocument();
   });
 
   it('countdown uses server offset and stops at zero', () => {
@@ -140,7 +140,7 @@ describe('Step 2: Public drop feed, countdown, and component detail page', () =>
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Unable to load component drops/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/We could not load the drops/i);
     await user.click(screen.getByRole('button', { name: /Retry/i }));
     expect(await screen.findByText('Recovered Card')).toBeInTheDocument();
   });
@@ -189,7 +189,7 @@ describe('Step 2: Public drop feed, countdown, and component detail page', () =>
     );
 
     expect(await screen.findByRole('heading', { name: 'Pricing Matrix' })).toBeInTheDocument();
-    expect(screen.getByText('Acquired by @bob_builder')).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'Acquired by @bob_builder')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Hold component/i })).toBeDisabled();
     expect(screen.getByRole('link', { name: /Log in to claim/i })).toBeInTheDocument();
     expect(container.textContent).not.toContain('sourceZipPath');

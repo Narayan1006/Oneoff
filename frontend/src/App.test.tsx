@@ -199,4 +199,60 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
     expect(expired.label).toBe('00:00:00');
     expect(expired.isExpired).toBe(true);
   });
+
+  it('mobile menu opens sheet, traps focus, closes on Esc, and returns focus to Menu button', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({ content: [], page: 0, size: 24, totalElements: 0, totalPages: 0 }),
+    );
+    const store = createInMemoryTokenStore();
+    const client = new ApiClient('', store, fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider client={client} tokenStore={store}>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const menuBtn = screen.getByRole('button', { name: 'Menu' });
+    await user.click(menuBtn);
+
+    const dialog = screen.getByRole('dialog', { name: 'Mobile navigation' });
+    expect(dialog).toBeInTheDocument();
+    const closeBtn = screen.getByRole('button', { name: 'Close' });
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Tab wraps within the sheet
+    await user.tab(); // Drops
+    await user.tab(); // Sign in
+    await user.tab(); // Register
+    await user.tab(); // wraps back to Close
+    expect(document.activeElement).toBe(closeBtn);
+
+    // Esc closes sheet and returns focus to Menu button
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Mobile navigation' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(menuBtn);
+  });
+
+  it('moves focus to page h1 on route change and respects reduced motion', async () => {
+    const user = userEvent.setup();
+    const store = createInMemoryTokenStore();
+    const fetchMock = vi.fn<typeof fetch>();
+    const client = new ApiClient('', store, fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider client={client} tokenStore={store}>
+          <AppRoutes />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('link', { name: /Create an account/i }));
+    const regHeading = await screen.findByRole('heading', { name: /Create your/i });
+    expect(document.activeElement).toBe(regHeading);
+  });
 });

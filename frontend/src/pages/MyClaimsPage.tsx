@@ -22,9 +22,9 @@ function formatLocalDateTime(iso: string | null): string {
 function stateBadgeClass(state: ClaimState): string {
   switch (state) {
     case 'CONFIRMED':
-      return 'bg-success-bg text-success';
+      return 'border border-border bg-yellow-tint text-ink';
     case 'HELD':
-      return 'bg-surface-muted text-ink';
+      return 'border border-border bg-surface-muted text-ink';
     default:
       return 'border border-border text-ink-muted';
   }
@@ -129,23 +129,35 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
   const nextSlotText = quota?.nextSlotOpensAt ? formatLocalDateTime(quota.nextSlotOpensAt) : null;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pt-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-8 pt-12">
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">My Claims</h1>
-          <p className="mt-1 text-sm text-ink-muted">Track active holds and your 7-day claim history.</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-ink">My Claims</h1>
+          <p className="mt-1.5 text-sm text-ink-muted">Track active holds and your 7-day claim history.</p>
         </div>
 
         {quota && (
           <section
             aria-label="Weekly quota meter"
-            className="rounded-xl border border-border bg-surface-elevated px-4 py-3 text-sm"
+            className="rounded-[16px] border border-border bg-surface-elevated px-5 py-3.5 text-sm"
           >
-            <p className="font-medium text-ink">
-              {quota.used} of {quota.limit} claims used this week
-            </p>
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+                {Array.from({ length: quota.limit }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-2.5 w-2.5 rounded-full border ${
+                      idx < quota.used ? 'border-accent-detail bg-accent' : 'border-border bg-surface'
+                    }`}
+                  />
+                ))}
+              </span>
+              <p className="font-medium tabular-nums text-ink">
+                {quota.used} of {quota.limit} claims used this week
+              </p>
+            </div>
             {nextSlotText && (
-              <p className="mt-0.5 text-xs text-ink-muted">
+              <p className="mt-1 font-mono text-xs tabular-nums text-ink-muted">
                 Next slot opens on {nextSlotText}
               </p>
             )}
@@ -159,7 +171,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
           tabIndex={-1}
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-border bg-surface-elevated p-4 text-sm outline-none"
+          className="rounded-[12px] border border-border bg-surface-elevated p-4 text-sm outline-none"
         >
           {actionError ? (
             <p className="text-danger">{actionError.message}</p>
@@ -172,12 +184,12 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
       {isLoading && <p className="text-sm text-ink-muted">Loading claims…</p>}
 
       {!isLoading && Boolean(error) && (
-        <div role="alert" className="rounded-xl border border-danger/20 bg-danger-bg p-4 text-sm text-danger">
+        <div role="alert" className="rounded-[16px] border border-danger/20 bg-danger-bg p-6 text-sm text-danger">
           <p>Unable to load claims.</p>
           <button
             type="button"
             onClick={retry}
-            className="mt-2 rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink"
+            className="mt-3 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink"
           >
             Retry
           </button>
@@ -185,7 +197,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
       )}
 
       {!isLoading && !error && claims && claims.length === 0 && (
-        <div className="rounded-xl border border-border bg-surface-elevated p-8 text-center text-sm text-ink-muted">
+        <div className="rounded-[20px] border border-border bg-surface-elevated p-10 text-center text-sm text-ink-muted">
           You have not placed any claims yet.{' '}
           <Link to="/" className="font-medium text-ink underline">
             Browse drops
@@ -194,15 +206,15 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
       )}
 
       {!isLoading && !error && claims && claims.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-border border-t border-border">
           {claims.map((claim) => (
             <li
               key={claim.id}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${stateBadgeClass(claim.state)}`}>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className={`rounded-full px-3 py-0.5 text-xs font-medium ${stateBadgeClass(claim.state)}`}>
                     {claim.state}
                   </span>
                   <Link
@@ -212,7 +224,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                     Component {claim.componentId.slice(0, 8)}
                   </Link>
                 </div>
-                <p className="text-xs text-ink-muted">
+                <p className="font-mono text-xs tabular-nums text-ink-muted">
                   Created {formatLocalDateTime(claim.createdAt)}
                 </p>
                 {claim.state === 'HELD' && (
@@ -233,7 +245,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                     type="button"
                     disabled={pendingId !== null || cooldownSeconds > 0}
                     onClick={() => void handleConfirm(claim.id)}
-                    className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+                    className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50"
                   >
                     {pendingId === claim.id
                       ? 'Confirming…'
@@ -247,7 +259,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                       type="button"
                       disabled={pendingId !== null}
                       onClick={() => setConfirmCancelId(claim.id)}
-                      className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-ink"
+                      className="rounded-full border border-border px-3.5 py-1.5 text-xs font-medium text-ink"
                     >
                       Cancel
                     </button>
@@ -257,7 +269,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                         type="button"
                         disabled={pendingId !== null}
                         onClick={() => void handleCancel(claim.id)}
-                        className="rounded-md bg-danger px-2.5 py-1.5 text-xs font-medium text-white"
+                        className="rounded-full bg-danger px-3 py-1.5 text-xs font-medium text-white"
                       >
                         Yes, cancel
                       </button>
@@ -265,7 +277,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                         type="button"
                         disabled={pendingId !== null}
                         onClick={() => setConfirmCancelId(null)}
-                        className="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-ink"
+                        className="px-2 py-1 text-xs font-medium text-ink-muted"
                       >
                         Keep
                       </button>

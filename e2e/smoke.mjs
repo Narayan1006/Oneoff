@@ -46,34 +46,51 @@ try {
   await checkSecurityHeaders(`${BASE_URL}${assetMatch[0]}`);
   console.log(`Security headers verified on / and ${assetMatch[0]}`);
 
-  // 2. Open feed at 1280px (realistic e2e demo data), run axe, save screenshot
+  // 2. Feed at 1280px + axe + screenshot
   await pageA.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
-  await pageA.getByRole('heading', { name: 'Component Drops' }).waitFor();
+  await pageA.getByRole('heading', { name: /Today's drops/i }).waitFor();
   await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'feed-1280.png'), fullPage: false });
   await runAxe(pageA, '/');
 
-  // 3. Open feed at 390px and save screenshot
+  // 3. Feed at 390px + mobile menu axe + screenshot
   await pageA.setViewportSize({ width: 390, height: 844 });
   await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'feed-390.png'), fullPage: false });
+  await pageA.getByRole('button', { name: 'Menu' }).click();
+  await pageA.getByRole('dialog', { name: 'Mobile navigation' }).waitFor();
+  await runAxe(pageA, '/ (mobile menu)');
+  await pageA.keyboard.press('Escape');
   await pageA.setViewportSize({ width: 1280, height: 800 });
 
-  // 4. Component detail page + axe
+  // 4. Component detail page at 1280px and 390px + axe
   const firstCardLink = pageA.locator('article a').first();
   const compHref = await firstCardLink.getAttribute('href');
   assert.ok(compHref, 'Expected component card href');
   await firstCardLink.click();
   await pageA.waitForURL(/\/components\/.+/);
   await pageA.getByRole('button', { name: /Hold component/i }).waitFor();
+  await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'detail-1280.png'), fullPage: false });
   await runAxe(pageA, '/components/:id');
 
-  // 5. Login & Register pages + axe
+  await pageA.setViewportSize({ width: 390, height: 844 });
+  await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'detail-390.png'), fullPage: false });
+  await pageA.setViewportSize({ width: 1280, height: 800 });
+
+  // 5. Login & Register pages at 1280px and 390px + axe
   await pageA.getByRole('link', { name: 'Sign in' }).click();
   await pageA.waitForURL(`${BASE_URL}/login`);
+  await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'login-1280.png'), fullPage: false });
   await runAxe(pageA, '/login');
+  await pageA.setViewportSize({ width: 390, height: 844 });
+  await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'login-390.png'), fullPage: false });
+  await pageA.setViewportSize({ width: 1280, height: 800 });
 
   await pageA.getByRole('link', { name: 'Create an account' }).click();
   await pageA.waitForURL(`${BASE_URL}/register`);
+  await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'register-1280.png'), fullPage: false });
   await runAxe(pageA, '/register');
+  await pageA.setViewportSize({ width: 390, height: 844 });
+  await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'register-390.png'), fullPage: false });
+  await pageA.setViewportSize({ width: 1280, height: 800 });
 
   // 6. Register User A & User B via UI and open same AVAILABLE component (60s hold TTL in e2e profile)
   await pageA.getByLabel(/Email/i).fill(`alice_${Date.now()}@example.com`);
@@ -117,7 +134,7 @@ try {
 
   assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
   assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
-  console.log('Playwright E2E + extended axe + CSP smoke test PASSED');
+  console.log('Playwright E2E + extended axe + CSP + screenshots PASSED');
 } finally {
   await browser.close();
 }

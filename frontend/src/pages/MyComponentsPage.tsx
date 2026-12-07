@@ -65,10 +65,10 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pt-8">
+    <div className="space-y-8 pt-12">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">My Components</h1>
-        <p className="mt-1 text-sm text-ink-muted">
+        <h1 className="text-3xl font-semibold tracking-tight text-ink">My Components</h1>
+        <p className="mt-1.5 text-sm text-ink-muted">
           Personalized licensed source archives for components you own.
         </p>
       </div>
@@ -79,7 +79,7 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
           tabIndex={-1}
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-border bg-surface-elevated p-4 text-sm outline-none"
+          className="rounded-[12px] border border-border bg-surface-elevated p-4 text-sm outline-none"
         >
           {downloadError ? (
             <p className="text-danger">{downloadError.message}</p>
@@ -92,12 +92,12 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
       {isLoading && <p className="text-sm text-ink-muted">Loading your components…</p>}
 
       {!isLoading && Boolean(error) && (
-        <div role="alert" className="rounded-xl border border-danger/20 bg-danger-bg p-4 text-sm text-danger">
+        <div role="alert" className="rounded-[16px] border border-danger/20 bg-danger-bg p-6 text-sm text-danger">
           <p>Unable to load owned components.</p>
           <button
             type="button"
             onClick={retry}
-            className="mt-2 rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink"
+            className="mt-3 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink"
           >
             Retry
           </button>
@@ -105,7 +105,7 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
       )}
 
       {!isLoading && !error && items && items.length === 0 && (
-        <div className="rounded-xl border border-border bg-surface-elevated p-8 text-center text-sm text-ink-muted">
+        <div className="rounded-[20px] border border-border bg-surface-elevated p-10 text-center text-sm text-ink-muted">
           You do not own any components yet.{' '}
           <Link to="/" className="font-medium text-ink underline">
             Browse drops
@@ -114,20 +114,20 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
       )}
 
       {!isLoading && !error && items && items.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-border border-t border-border">
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div>
                 <Link
                   to={`/components/${item.id}`}
-                  className="text-base font-semibold text-ink hover:underline"
+                  className="text-base font-medium text-ink hover:underline"
                 >
                   {item.title}
                 </Link>
-                <div className="mt-1 flex flex-wrap gap-3 font-mono text-xs text-ink-muted">
+                <div className="mt-1 flex flex-wrap gap-3 font-mono text-xs tabular-nums text-ink-muted">
                   <span>{item.category}</span>
                   <span>v{item.version}</span>
                   <span>{item.downloadCount} downloads</span>
@@ -138,7 +138,7 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
                 type="button"
                 disabled={downloadingId !== null}
                 onClick={() => void handleDownload(item.id, item.title)}
-                className="rounded-md bg-accent px-4 py-2 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+                className="rounded-full bg-accent px-5 py-2 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
               >
                 {downloadingId === item.id ? 'Downloading…' : 'Download zip'}
               </button>

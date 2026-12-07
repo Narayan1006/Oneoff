@@ -9,6 +9,7 @@ export function RegisterPage() {
   const location = useLocation();
   const fromState = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
   const redirectTo = fromState ? `${fromState.pathname}${fromState.search ?? ''}` : '/';
+
   const [email, setEmail] = useState('');
   const [handle, setHandle] = useState('');
   const [password, setPassword] = useState('');
@@ -54,17 +55,19 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md pt-12">
-      <div className="rounded-xl border border-border bg-surface-elevated p-8 shadow-xs">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">Create your OneOff account</h1>
-        <p className="mt-1 text-sm text-ink-muted">
+    <div className="mx-auto max-w-md pt-16">
+      <div className="rounded-[20px] border border-border bg-surface-elevated p-8">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          Create your <span className="font-serif font-normal italic">OneOff</span> account
+        </h1>
+        <p className="mt-1.5 text-sm text-ink-muted">
           Pick a public handle shown when you acquire a component.
         </p>
 
         {error && (
           <div
             role="alert"
-            className="mt-4 rounded-lg border border-danger/20 bg-danger-bg px-3 py-2 text-sm text-danger"
+            className="mt-5 rounded-[12px] border border-danger/20 bg-danger-bg px-4 py-3 text-sm text-danger"
           >
             {error}
           </div>
@@ -82,7 +85,7 @@ export function RegisterPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+              className="mt-1.5 w-full rounded-[12px] border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
               placeholder="you@example.com"
             />
           </div>
@@ -98,7 +101,7 @@ export function RegisterPage() {
               required
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-ink outline-none focus:border-accent"
+              className="mt-1.5 w-full rounded-[12px] border border-border bg-surface px-3.5 py-2.5 font-mono text-sm text-ink"
               placeholder="narayan_dev"
             />
           </div>
@@ -114,7 +117,7 @@ export function RegisterPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+              className="mt-1.5 w-full rounded-[12px] border border-border bg-surface px-3.5 py-2.5 text-sm text-ink"
               placeholder="At least 8 characters"
             />
           </div>
@@ -122,7 +125,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+            className="w-full rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
           >
             {submitting ? 'Creating account…' : 'Create account'}
           </button>

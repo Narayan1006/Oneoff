@@ -6,9 +6,15 @@ interface CountdownProps {
   targetIso: string | null;
   labelPrefix?: string;
   onReachZero?: () => void;
+  className?: string;
 }
 
-export function Countdown({ targetIso, labelPrefix = 'Drops in', onReachZero }: CountdownProps) {
+export function Countdown({
+  targetIso,
+  labelPrefix = 'Drops in',
+  onReachZero,
+  className = 'font-mono text-sm tabular-nums text-ink',
+}: CountdownProps) {
   const initial = formatCountdown(targetIso, useServerNow(false));
   const [stopped, setStopped] = useState<boolean>(initial.isExpired);
   const serverNowMs = useServerNow(!stopped, 1000);
@@ -28,7 +34,6 @@ export function Countdown({ targetIso, labelPrefix = 'Drops in', onReachZero }: 
     }
   }, [parts.isExpired, onReachZero]);
 
-  // Announce to screen readers at a sensible 15s cadence (or on expiry), never every second.
   const [announcedText, setAnnouncedText] = useState<string>(() =>
     parts.isExpired ? `${labelPrefix} now` : `${labelPrefix} ${parts.label}`,
   );
@@ -45,7 +50,7 @@ export function Countdown({ targetIso, labelPrefix = 'Drops in', onReachZero }: 
   }, [parts.isExpired, parts.label, parts.remainingMs, labelPrefix]);
 
   return (
-    <span className="inline-flex items-center font-mono text-xs text-ink">
+    <span className={`inline-flex items-center tabular-nums ${className}`}>
       <span aria-hidden="true">
         {labelPrefix} {parts.label}
       </span>

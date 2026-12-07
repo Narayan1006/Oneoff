@@ -1,21 +1,61 @@
 @import "tailwindcss";
 
 @theme {
-  --color-surface: #fafaf9;
-  --color-surface-elevated: #ffffff;
-  --color-surface-muted: #f4f4f2;
-  --color-ink: #111110;
-  --color-ink-muted: #57534e;
-  --color-border: #e5e4e0;
-  --color-accent: #18181b;
-  --color-accent-hover: #27272a;
-  --color-accent-ink: #ffffff;
-  --color-danger: #b91c1c;
-  --color-danger-bg: #fef2f2;
-  --color-success: #15803d;
-  --color-success-bg: #f0fdf4;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-surface: #FFFDF6;
+  --color-surface-elevated: #FFFFFF;
+  --color-surface-muted: #F7F4E9;
+  --color-yellow-tint: #FFF1B8;
+  --color-accent: #FFD84D;
+  --color-accent-hover: #F2B705;
+  --color-accent-detail: #F2B705;
+  --color-accent-ink: #1C1A14;
+  --color-ink: #1C1A14;
+  /* Darkened from #7A7565 (4.54:1) to #686354 (~5.8:1 on #FFFDF6) for solid AA contrast */
+  --color-ink-muted: #686354;
+  --color-border: rgba(28, 26, 20, 0.10);
+  --color-danger: #991B1B;
+  --color-danger-bg: #FEF2F2;
+  --color-success: #166534;
+  --color-success-bg: #F0FDF4;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #FFFDF6;
+    color: #1C1A14;
+    font-family: var(--font-sans);
+    font-size: 16px;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1C1A14;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px #FFD84D;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 180ms ease-out both;
+}
+
+.marker-highlight {
+  background-color: #FFF1B8;
+  padding: 0 0.22em;
+  border-radius: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -24,5 +64,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .animate-fade-up {
+    animation: none !important;
+    transform: none !important;
   }
 }

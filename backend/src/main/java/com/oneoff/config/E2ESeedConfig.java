@@ -12,8 +12,8 @@ import com.oneoff.repository.UserRepository;
 import com.oneoff.storage.ImagePreviewProcessor;
 import com.oneoff.storage.StorageService;
 import jakarta.annotation.PostConstruct;
+import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -39,7 +39,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
- * E2E profile seeder with realistic demo components and programmatic UI mockup previews.
+ * E2E profile seeder with realistic demo components and warm cream/yellow editorial UI mockups.
  * Normal rate limits and security remain active. Refuses to start unless E2E_ENABLED=true.
  */
 @org.springframework.stereotype.Component
@@ -48,6 +48,15 @@ public class E2ESeedConfig implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(E2ESeedConfig.class);
 
+    private static final Color CREAM = new Color(0xFF, 0xFD, 0xF6);
+    private static final Color WHITE = new Color(0xFF, 0xFF, 0xFF);
+    private static final Color YELLOW_TINT = new Color(0xFF, 0xF1, 0xB8);
+    private static final Color YELLOW_PRIMARY = new Color(0xFF, 0xD8, 0x4D);
+    private static final Color YELLOW_DETAIL = new Color(0xF2, 0xB7, 0x05);
+    private static final Color INK = new Color(0x1C, 0x1A, 0x14);
+    private static final Color MUTED = new Color(0x68, 0x63, 0x54);
+    private static final Color HAIRLINE = new Color(0xE5, 0xE2, 0xD8);
+
     private record SeedItem(
         String title,
         String description,
@@ -55,8 +64,7 @@ public class E2ESeedConfig implements ApplicationRunner {
         String[] tags,
         ComponentStatus status,
         long dropOffsetSeconds,
-        Color startColor,
-        Color endColor
+        String mockupKind
     ) {}
 
     private final boolean e2eEnabled;
@@ -112,22 +120,22 @@ public class E2ESeedConfig implements ApplicationRunner {
             )));
 
         List<SeedItem> items = List.of(
-            new SeedItem("Glassmorphic Pricing Card", "Three-tier SaaS pricing card with subtle backdrop blur and accessible toggle.", ComponentCategory.card, new String[]{"pricing", "glass", "saas"}, ComponentStatus.AVAILABLE, -300, new Color(24, 24, 27), new Color(63, 63, 70)),
-            new SeedItem("Sticky Blur Navbar", "Responsive top navigation bar with keyboard skip link and mobile drawer.", ComponentCategory.navbar, new String[]{"navigation", "sticky", "a11y"}, ComponentStatus.AVAILABLE, -240, new Color(15, 23, 42), new Color(51, 65, 85)),
-            new SeedItem("Split Hero with Metric Strip", "Editorial hero layout pairing bold typography with a 3-column KPI strip.", ComponentCategory.hero, new String[]{"hero", "editorial", "kpi"}, ComponentStatus.AVAILABLE, -180, new Color(30, 41, 59), new Color(71, 85, 105)),
-            new SeedItem("Accessible Multi-Step Form", "Validation-ready onboarding form with inline error summaries and focus ring.", ComponentCategory.form, new String[]{"form", "validation", "aria"}, ComponentStatus.AVAILABLE, -120, new Color(20, 83, 45), new Color(22, 101, 52)),
-            new SeedItem("Minimal Editorial Footer", "Clean 4-column footer with newsletter signup and semantic landmarks.", ComponentCategory.footer, new String[]{"footer", "minimal", "grid"}, ComponentStatus.AVAILABLE, -60, new Color(39, 39, 42), new Color(82, 82, 91)),
-            new SeedItem("Command Palette Modal", "Keyboard-first Cmd+K search overlay with instant filtering.", ComponentCategory.other, new String[]{"command", "modal", "keyboard"}, ComponentStatus.UPCOMING, 300, new Color(49, 46, 129), new Color(67, 56, 202)),
-            new SeedItem("Bento Feature Grid", "Asymmetric 5-card bento grid showcasing product highlights.", ComponentCategory.card, new String[]{"bento", "grid", "landing"}, ComponentStatus.UPCOMING, 720, new Color(88, 28, 135), new Color(126, 34, 206)),
-            new SeedItem("Floating Action Dock", "Compact bottom dock with reduced-motion support and tooltips.", ComponentCategory.navbar, new String[]{"dock", "toolbar", "motion"}, ComponentStatus.UPCOMING, 1500, new Color(12, 74, 110), new Color(3, 105, 161)),
-            new SeedItem("Checkout Summary Card", "Itemized order summary with sticky totals and promo code input.", ComponentCategory.form, new String[]{"checkout", "commerce", "form"}, ComponentStatus.UPCOMING, 2700, new Color(124, 45, 18), new Color(154, 52, 18)),
-            new SeedItem("Changelog Timeline Block", "Chronological release feed with semantic time tags and version pills.", ComponentCategory.other, new String[]{"changelog", "timeline", "docs"}, ComponentStatus.ACQUIRED, -3600, new Color(17, 24, 39), new Color(55, 65, 81)),
-            new SeedItem("Testimonial Masonry Strip", "Balanced quote cards with verified customer avatars and high contrast.", ComponentCategory.card, new String[]{"social-proof", "quotes", "card"}, ComponentStatus.ACQUIRED, -7200, new Color(6, 78, 59), new Color(4, 120, 87)),
-            new SeedItem("Developer API Hero", "Dark-surface hero with copyable curl snippet and SDK tabs.", ComponentCategory.hero, new String[]{"developer", "api", "hero"}, ComponentStatus.ACQUIRED, -10800, new Color(69, 10, 10), new Color(127, 29, 29))
+            new SeedItem("Split hero with proof strip", "Editorial hero pairing generous whitespace with a 3-column proof strip and single yellow CTA.", ComponentCategory.hero, new String[]{"hero", "editorial", "proof"}, ComponentStatus.AVAILABLE, -300, "hero"),
+            new SeedItem("Quiet navbar", "Single-row top navigation with hairline divider, mobile sheet menu, and keyboard focus trap.", ComponentCategory.navbar, new String[]{"navigation", "a11y", "sheet"}, ComponentStatus.AVAILABLE, -240, "navbar"),
+            new SeedItem("Three-tier pricing card", "Clear SaaS pricing comparison with highlighted recommended tier and tabular numerals.", ComponentCategory.card, new String[]{"pricing", "tabular", "saas"}, ComponentStatus.AVAILABLE, -180, "pricing"),
+            new SeedItem("Onboarding step form", "Calm multi-field form with visible labels above inputs and accessible error summary.", ComponentCategory.form, new String[]{"form", "validation", "aria"}, ComponentStatus.AVAILABLE, -120, "form"),
+            new SeedItem("Footer with newsletter", "Four-column editorial footer with hairline border and compact email signup.", ComponentCategory.footer, new String[]{"footer", "newsletter", "grid"}, ComponentStatus.AVAILABLE, -60, "footer"),
+            new SeedItem("Command palette sheet", "Keyboard-first search overlay with instant filtering and Esc-to-close focus return.", ComponentCategory.other, new String[]{"command", "modal", "keyboard"}, ComponentStatus.UPCOMING, 300, "testimonial"),
+            new SeedItem("Bento feature grid", "Asymmetric feature layout using hairline borders and warm cream surfaces.", ComponentCategory.card, new String[]{"bento", "grid", "landing"}, ComponentStatus.UPCOMING, 720, "pricing"),
+            new SeedItem("Floating action dock", "Compact bottom pill dock with reduced-motion support and crisp focus states.", ComponentCategory.navbar, new String[]{"dock", "toolbar", "motion"}, ComponentStatus.UPCOMING, 1500, "navbar"),
+            new SeedItem("Checkout summary card", "Itemized order summary with tabular totals and clear promo code input.", ComponentCategory.form, new String[]{"checkout", "commerce", "form"}, ComponentStatus.UPCOMING, 2700, "form"),
+            new SeedItem("Changelog timeline block", "Chronological release feed with semantic time tags and minimal version pills.", ComponentCategory.other, new String[]{"changelog", "timeline", "docs"}, ComponentStatus.ACQUIRED, -3600, "testimonial"),
+            new SeedItem("Customer testimonial strip", "Balanced quote cards with serif italic pull quotes and high-contrast ink.", ComponentCategory.card, new String[]{"social-proof", "quotes", "card"}, ComponentStatus.ACQUIRED, -7200, "testimonial"),
+            new SeedItem("Developer API hero", "Editorial hero with copyable curl block and clean SDK tab switcher.", ComponentCategory.hero, new String[]{"developer", "api", "hero"}, ComponentStatus.ACQUIRED, -10800, "hero")
         );
 
         for (SeedItem item : items) {
-            byte[] mockupPng = drawMockupPng(item.title(), item.startColor(), item.endColor());
+            byte[] mockupPng = drawEditorialMockup(item.mockupKind(), item.title());
             var processed = imagePreviewProcessor.process(new ByteArrayInputStream(mockupPng));
             String origKey = storageService.savePrivateFile(processed.originalBytes(), processed.originalExtension());
             String previewKey = storageService.savePublicPreview(processed.previewJpegBytes(), ".jpg");
@@ -161,28 +169,140 @@ public class E2ESeedConfig implements ApplicationRunner {
                 claimRepository.save(claim);
             }
         }
-        log.info("E2E profile seeded {} realistic demo components and demo_owner", items.size());
+        log.info("E2E profile seeded {} editorial demo components and demo_owner", items.size());
     }
 
-    private byte[] drawMockupPng(String title, Color start, Color end) throws IOException {
+    private byte[] drawEditorialMockup(String kind, String title) throws IOException {
         BufferedImage img = new BufferedImage(800, 600, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setPaint(new GradientPaint(0, 0, start, 800, 600, end));
-        g.fillRect(0, 0, 800, 600);
 
-        // Draw abstract UI card wireframe
-        g.setColor(new Color(255, 255, 255, 36));
-        g.fillRoundRect(80, 90, 640, 420, 24, 24);
-        g.setColor(new Color(255, 255, 255, 90));
-        g.fillRoundRect(120, 140, 220, 24, 12, 12);
-        g.setColor(new Color(255, 255, 255, 50));
-        g.fillRoundRect(120, 190, 560, 140, 16, 16);
-        g.fillRoundRect(120, 360, 170, 100, 14, 14);
-        g.fillRoundRect(315, 360, 170, 100, 14, 14);
-        g.fillRoundRect(510, 360, 170, 100, 14, 14);
-        g.setColor(Color.WHITE);
-        g.drawString(title, 120, 124);
+        g.setColor(CREAM);
+        g.fillRect(0, 0, 800, 600);
+        g.setStroke(new BasicStroke(2f));
+
+        switch (kind) {
+            case "navbar" -> {
+                g.setColor(WHITE);
+                g.fillRoundRect(60, 120, 680, 76, 16, 16);
+                g.setColor(HAIRLINE);
+                g.drawRoundRect(60, 120, 680, 76, 16, 16);
+                g.setColor(INK);
+                g.fillRoundRect(92, 148, 84, 20, 6, 6);
+                g.setColor(MUTED);
+                g.fillRoundRect(340, 152, 56, 12, 6, 6);
+                g.fillRoundRect(416, 152, 56, 12, 6, 6);
+                g.fillRoundRect(492, 152, 56, 12, 6, 6);
+                g.setColor(YELLOW_PRIMARY);
+                g.fillRoundRect(604, 138, 108, 40, 40, 40);
+                g.setColor(YELLOW_TINT);
+                g.fillRoundRect(60, 236, 680, 240, 20, 20);
+            }
+            case "hero" -> {
+                g.setColor(YELLOW_TINT);
+                g.fillRoundRect(70, 96, 150, 28, 28, 28);
+                g.setColor(INK);
+                g.fillRoundRect(70, 148, 360, 38, 8, 8);
+                g.fillRoundRect(70, 200, 280, 38, 8, 8);
+                g.setColor(MUTED);
+                g.fillRoundRect(70, 260, 320, 16, 6, 6);
+                g.fillRoundRect(70, 288, 260, 16, 6, 6);
+                g.setColor(YELLOW_PRIMARY);
+                g.fillRoundRect(70, 336, 156, 44, 44, 44);
+                g.setColor(WHITE);
+                g.fillRoundRect(464, 96, 266, 300, 20, 20);
+                g.setColor(HAIRLINE);
+                g.drawRoundRect(464, 96, 266, 300, 20, 20);
+                g.setColor(YELLOW_DETAIL);
+                g.fillOval(565, 205, 64, 64);
+                g.setColor(HAIRLINE);
+                g.drawLine(70, 434, 730, 434);
+                g.setColor(WHITE);
+                g.fillRoundRect(70, 462, 200, 64, 12, 12);
+                g.fillRoundRect(300, 462, 200, 64, 12, 12);
+                g.fillRoundRect(530, 462, 200, 64, 12, 12);
+            }
+            case "pricing" -> {
+                for (int i = 0; i < 3; i++) {
+                    int x = 70 + i * 228;
+                    g.setColor(i == 1 ? YELLOW_TINT : WHITE);
+                    g.fillRoundRect(x, 108, 204, 384, 20, 20);
+                    g.setColor(i == 1 ? YELLOW_DETAIL : HAIRLINE);
+                    g.drawRoundRect(x, 108, 204, 384, 20, 20);
+                    g.setColor(INK);
+                    g.fillRoundRect(x + 24, 140, 92, 18, 6, 6);
+                    g.fillRoundRect(x + 24, 182, 76, 34, 8, 8);
+                    g.setColor(MUTED);
+                    g.fillRoundRect(x + 24, 248, 148, 12, 6, 6);
+                    g.fillRoundRect(x + 24, 276, 132, 12, 6, 6);
+                    g.fillRoundRect(x + 24, 304, 140, 12, 6, 6);
+                    g.setColor(i == 1 ? YELLOW_PRIMARY : CREAM);
+                    g.fillRoundRect(x + 24, 420, 156, 40, 40, 40);
+                }
+            }
+            case "form" -> {
+                g.setColor(WHITE);
+                g.fillRoundRect(180, 84, 440, 432, 20, 20);
+                g.setColor(HAIRLINE);
+                g.drawRoundRect(180, 84, 440, 432, 20, 20);
+                g.setColor(INK);
+                g.fillRoundRect(220, 124, 190, 24, 6, 6);
+                for (int i = 0; i < 3; i++) {
+                    int y = 180 + i * 80;
+                    g.setColor(MUTED);
+                    g.fillRoundRect(220, y, 90, 12, 4, 4);
+                    g.setColor(CREAM);
+                    g.fillRoundRect(220, y + 20, 360, 40, 12, 12);
+                    g.setColor(i == 1 ? YELLOW_DETAIL : HAIRLINE);
+                    g.drawRoundRect(220, y + 20, 360, 40, 12, 12);
+                }
+                g.setColor(YELLOW_PRIMARY);
+                g.fillRoundRect(220, 436, 360, 44, 44, 44);
+            }
+            case "footer" -> {
+                g.setColor(WHITE);
+                g.fillRoundRect(60, 180, 680, 300, 20, 20);
+                g.setColor(HAIRLINE);
+                g.drawRoundRect(60, 180, 680, 300, 20, 20);
+                g.setColor(INK);
+                g.fillRoundRect(96, 224, 100, 20, 6, 6);
+                g.setColor(YELLOW_TINT);
+                g.fillRoundRect(96, 266, 200, 38, 12, 12);
+                g.setColor(YELLOW_PRIMARY);
+                g.fillRoundRect(96, 318, 110, 34, 34, 34);
+                for (int col = 0; col < 3; col++) {
+                    int x = 360 + col * 120;
+                    g.setColor(INK);
+                    g.fillRoundRect(x, 224, 70, 14, 4, 4);
+                    g.setColor(MUTED);
+                    g.fillRoundRect(x, 256, 84, 10, 4, 4);
+                    g.fillRoundRect(x, 280, 72, 10, 4, 4);
+                    g.fillRoundRect(x, 304, 80, 10, 4, 4);
+                }
+            }
+            default -> {
+                // testimonial / editorial card
+                for (int i = 0; i < 2; i++) {
+                    int x = 80 + i * 336;
+                    g.setColor(WHITE);
+                    g.fillRoundRect(x, 130, 304, 340, 20, 20);
+                    g.setColor(HAIRLINE);
+                    g.drawRoundRect(x, 130, 304, 340, 20, 20);
+                    g.setColor(YELLOW_PRIMARY);
+                    g.fillOval(x + 28, 164, 40, 40);
+                    g.setColor(INK);
+                    g.fillRoundRect(x + 28, 232, 236, 16, 6, 6);
+                    g.fillRoundRect(x + 28, 262, 210, 16, 6, 6);
+                    g.setColor(MUTED);
+                    g.fillRoundRect(x + 28, 292, 180, 14, 6, 6);
+                    g.setColor(YELLOW_TINT);
+                    g.fillRoundRect(x + 28, 392, 120, 28, 28, 28);
+                }
+            }
+        }
+
+        g.setColor(MUTED);
+        g.drawString(title, 60, 565);
         g.dispose();
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
