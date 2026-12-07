@@ -26,13 +26,24 @@ All palette tokens live in `frontend/src/index.css` under `@theme`.
 - Primary ink `#1C1A14` on primary yellow `#FFD84D` is **12.28:1** (AAA).
 - Yellow is reserved for primary actions, live status indicators, and the single highlighted word in the hero heading.
 
+### Focus Ring Contrast (WCAG Non-Text >= 3:1)
+Every interactive element (`<a>` links, `<button>` CTAs, `<input>` fields, `<select>` filters, filter/tag chips, clickable card links, and the mobile `Menu` button) inherits the global `:focus-visible` rule in `frontend/src/index.css`:
+- `outline: 2px solid #1C1A14; outline-offset: 2px; box-shadow: 0 0 0 4px #FFD84D;`
+- Measured contrast of `#1C1A14` (`L = 0.0117`) against every adjacent surface:
+  - vs `#FFFDF6` (page cream — nav links, skip link, back link, selects, cards): **16.69:1**
+  - vs `#FFFFFF` (elevated card/form/menu button): **17.02:1**
+  - vs `#FFD84D` (yellow halo & primary CTA buttons): **12.28:1**
+  - vs `#F7F4E9` (muted chip/badge fill): **15.65:1**
+  - vs `#FFF1B8` (yellow tint): **15.20:1**
+
 ## 2. Typography
 
-All fonts are **self-hosted** via `@fontsource` (`.woff2`/`.woff` emitted as real files with `assetsInlineLimit: 0` in `frontend/vite.config.ts`) so the strict `font-src 'self'` CSP holds with zero external font requests and zero `data:` font URIs.
+All fonts are **self-hosted** via `@fontsource` (`.woff2`/`.woff` emitted as real files with `assetsInlineLimit: 0` in `frontend/vite.config.ts`) so the strict `font-src 'self'` CSP holds with zero external font requests and zero `data:` font URIs. The primary body font (`plus-jakarta-sans-latin-400-normal-*.woff2`) is injected as `<link rel="preload" as="font" type="font/woff2" crossorigin />` in `dist/index.html` by `preloadMainFontPlugin` in `frontend/vite.config.ts`.
 
-- **UI / Headings**: `Plus Jakarta Sans` (`400`, `500`, `600`) — `--font-sans`
-- **Editorial Italic Accent**: `Instrument Serif` (`400` italic) — `--font-serif`, used selectively for one highlighted word in the hero (`Today's drops`), the brand word in auth titles, and `@handle` owner attribution
-- **Code / Technical / Timers**: `JetBrains Mono` (`400`, `500`) — `--font-mono`, paired with `tabular-nums` for countdowns, section numbers (`01`, `02`, `03`), and component tags
+- **UI / Headings**: `Plus Jakarta Sans` (`400` preloaded — `11.82 kB`, `500` — `12.31 kB`, `600` — `12.19 kB`) — `--font-sans`
+- **Editorial Italic Accent**: `Instrument Serif` (`400` italic — `22.13 kB`) — `--font-serif`, used selectively for one highlighted word in the hero (`Today's drops`), the brand word in auth titles, and `@handle` owner attribution
+- **Code / Technical / Timers**: `JetBrains Mono` (`400` only — `21.17 kB`) — `--font-mono`, paired with `tabular-nums` for countdowns, section numbers (`01`, `02`, `03`), and component tags
+- **Total Latin `.woff2` payload**: **79.62 kB** across 5 font faces (all subsetted via `@fontsource` `unicode-range`).
 
 ### Type Scale
 - Hero `<h1>`: `clamp(2.25rem, 4.2vw, 3.25rem)`, weight `600`, `line-height: 1.08`, `letter-spacing: -0.025em`
