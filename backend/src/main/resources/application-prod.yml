@@ -1,0 +1,17 @@
+# Production profile: strict HTTPS cookies, no demo/loadtest seeders, no default admin seed.
+oneoff:
+  e2e:
+    enabled: false
+  loadtest:
+    enabled: false
+  security:
+    refresh-cookie-secure: true
+  admin:
+    seed:
+      enabled: ${ADMIN_SEED_ENABLED:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

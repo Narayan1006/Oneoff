@@ -1,5 +1,7 @@
 # OneOff
 
+> **Portfolio Demo Notice**: While hosted on Azure for Students, OneOff runs as a free portfolio demonstration with simulated payment authorization (`MockPaymentGateway`) and no real financial transactions.
+
 [![CI](https://img.shields.io/badge/CI-pending-lightgrey)](#) <!-- [ADD_BADGE: GitHub Actions CI] -->
 [![Live Demo](https://img.shields.io/badge/Demo-pending-lightgrey)](#) <!-- [ADD_LINK: Live Demo URL] -->
 

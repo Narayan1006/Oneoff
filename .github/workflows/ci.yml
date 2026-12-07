@@ -56,3 +56,25 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  prod-compose-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.prod.yml
+        env:
+          SITE_ADDRESS: oneoff.example.com
+          ALLOWED_ORIGINS: https://oneoff.example.com
+          POSTGRES_PASSWORD: ci-dummy-pg-password-value
+          JWT_SECRET: ci-dummy-jwt-secret-at-least-32-characters-long
+        run: docker compose -f docker-compose.prod.yml config -q
+
+      - name: Build production backend and caddy images
+        env:
+          SITE_ADDRESS: oneoff.example.com
+          ALLOWED_ORIGINS: https://oneoff.example.com
+          POSTGRES_PASSWORD: ci-dummy-pg-password-value
+          JWT_SECRET: ci-dummy-jwt-secret-at-least-32-characters-long
+        run: docker compose -f docker-compose.prod.yml build backend caddy

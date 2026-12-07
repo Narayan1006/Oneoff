@@ -36,6 +36,8 @@ public class SecretValidationConfig {
     private final String adminPassword;
     private final boolean refreshCookieSecure;
     private final String allowedOriginsCsv;
+    private final boolean e2eEnabled;
+    private final boolean loadtestEnabled;
     private final Environment environment;
 
     public SecretValidationConfig(
@@ -43,7 +45,7 @@ public class SecretValidationConfig {
         boolean adminSeedEnabled,
         String adminPassword
     ) {
-        this(jwtSecret, adminSeedEnabled, adminPassword, true, "http://localhost:5173", null);
+        this(jwtSecret, adminSeedEnabled, adminPassword, true, "http://localhost:5173", false, false, null);
     }
 
     @Autowired
@@ -53,6 +55,8 @@ public class SecretValidationConfig {
         @Value("${oneoff.admin.seed.password:}") String adminPassword,
         @Value("${oneoff.security.refresh-cookie-secure:true}") boolean refreshCookieSecure,
         @Value("${oneoff.security.allowed-origins:http://localhost:5173}") String allowedOriginsCsv,
+        @Value("${oneoff.e2e.enabled:false}") boolean e2eEnabled,
+        @Value("${oneoff.loadtest.enabled:false}") boolean loadtestEnabled,
         Environment environment
     ) {
         this.jwtSecret = jwtSecret;
@@ -60,6 +64,8 @@ public class SecretValidationConfig {
         this.adminPassword = adminPassword;
         this.refreshCookieSecure = refreshCookieSecure;
         this.allowedOriginsCsv = allowedOriginsCsv;
+        this.e2eEnabled = e2eEnabled;
+        this.loadtestEnabled = loadtestEnabled;
         this.environment = environment;
     }
 
@@ -76,6 +82,9 @@ public class SecretValidationConfig {
             throw new IllegalStateException("ALLOWED_ORIGINS must not contain wildcard '*' when credentials are enabled.");
         }
         if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
+            if (environment.acceptsProfiles(Profiles.of("e2e", "loadtest")) || e2eEnabled || loadtestEnabled) {
+                throw new IllegalStateException("e2e and loadtest profiles/flags are forbidden in the prod profile.");
+            }
             if (!refreshCookieSecure) {
                 throw new IllegalStateException("REFRESH_COOKIE_SECURE=false is forbidden in the prod profile.");
             }

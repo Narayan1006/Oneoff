@@ -47,7 +47,7 @@ class StartupConfigTest {
     @Test
     void failsWhenWildcardOriginConfigured() {
         SecretValidationConfig config = new SecretValidationConfig(
-            VALID_JWT, true, VALID_ADMIN_PW, true, "*", new MockEnvironment()
+            VALID_JWT, true, VALID_ADMIN_PW, true, "*", false, false, new MockEnvironment()
         );
         assertThrows(IllegalStateException.class, config::validateSecrets);
     }
@@ -58,13 +58,30 @@ class StartupConfigTest {
         prodEnv.setActiveProfiles("prod");
 
         SecretValidationConfig insecureCookie = new SecretValidationConfig(
-            VALID_JWT, true, VALID_ADMIN_PW, false, "https://oneoff.example.com", prodEnv
+            VALID_JWT, true, VALID_ADMIN_PW, false, "https://oneoff.example.com", false, false, prodEnv
         );
         assertThrows(IllegalStateException.class, insecureCookie::validateSecrets);
 
         SecretValidationConfig localAdminPw = new SecretValidationConfig(
-            VALID_JWT, true, "oneoff-local-admin-123", true, "https://oneoff.example.com", prodEnv
+            VALID_JWT, true, "oneoff-local-admin-123", true, "https://oneoff.example.com", false, false, prodEnv
         );
         assertThrows(IllegalStateException.class, localAdminPw::validateSecrets);
+
+        SecretValidationConfig e2eInProd = new SecretValidationConfig(
+            VALID_JWT, true, VALID_ADMIN_PW, true, "https://oneoff.example.com", true, false, prodEnv
+        );
+        assertThrows(IllegalStateException.class, e2eInProd::validateSecrets);
+
+        SecretValidationConfig loadtestInProd = new SecretValidationConfig(
+            VALID_JWT, true, VALID_ADMIN_PW, true, "https://oneoff.example.com", false, true, prodEnv
+        );
+        assertThrows(IllegalStateException.class, loadtestInProd::validateSecrets);
+
+        MockEnvironment prodWithE2e = new MockEnvironment();
+        prodWithE2e.setActiveProfiles("prod", "e2e");
+        SecretValidationConfig mixedProfile = new SecretValidationConfig(
+            VALID_JWT, true, VALID_ADMIN_PW, true, "https://oneoff.example.com", false, false, prodWithE2e
+        );
+        assertThrows(IllegalStateException.class, mixedProfile::validateSecrets);
     }
 }
