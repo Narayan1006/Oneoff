@@ -80,7 +80,7 @@ export interface QuotaResponse {
   limit: number;
   nextSlotOpensAt: string | null;
   activeHold: {
-    claimId: string;
+    id: string;
     componentId: string;
     expiresAt: string;
   } | null;

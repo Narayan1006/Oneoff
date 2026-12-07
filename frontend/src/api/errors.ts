@@ -21,11 +21,23 @@ export function mapApiError(err: unknown): MappedErrorInfo {
     const apiErr = err as ApiError;
     const reqSuffix = apiErr.requestId ? ` (ref: ${apiErr.requestId})` : '';
 
+    if (apiErr.status === 401 || apiErr.code === 'UNAUTHORIZED') {
+      return {
+        title: 'Session expired',
+        message: 'Your session expired or you were signed out. Sign in again to continue.',
+        actionLabel: 'Sign in',
+        actionTo: '/login',
+        requestId: apiErr.requestId,
+      };
+    }
+
     if (apiErr.status === 429 || apiErr.code === 'RATE_LIMITED') {
       const wait = apiErr.retryAfterSeconds ?? 5;
       return {
         title: 'Rate limit reached',
         message: `Too many requests. Please wait ${wait}s before trying again.${reqSuffix}`,
+        actionLabel: 'Back to drops',
+        actionTo: '/',
         retryAfterSeconds: wait,
         requestId: apiErr.requestId,
       };
@@ -36,6 +48,8 @@ export function mapApiError(err: unknown): MappedErrorInfo {
       return {
         title: 'High demand right now',
         message: `Another request is holding the lock. Retry in ${wait}s.${reqSuffix}`,
+        actionLabel: 'Browse other drops',
+        actionTo: '/',
         retryAfterSeconds: wait,
         requestId: apiErr.requestId,
       };
@@ -81,7 +95,9 @@ export function mapApiError(err: unknown): MappedErrorInfo {
       case 'NOT_DROPPED_YET':
         return {
           title: 'Not dropped yet',
-          message: 'This component has not reached its scheduled drop time yet.',
+          message: 'This component has not reached its scheduled drop time yet. Wait for the countdown or browse live drops.',
+          actionLabel: 'Browse live drops',
+          actionTo: '/',
           requestId: apiErr.requestId,
         };
       default:

@@ -67,7 +67,7 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
           used: hasHold ? 1 : 0,
           limit: 3,
           nextSlotOpensAt: null,
-          activeHold: hasHold ? { claimId: 'claim-1', componentId: 'comp-1', expiresAt: heldClaim.expiresAt } : null,
+          activeHold: hasHold ? { id: 'claim-1', componentId: 'comp-1', expiresAt: heldClaim.expiresAt } : null,
         };
         return jsonResponse(q);
       }
@@ -124,7 +124,7 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
           used: 1,
           limit: 3,
           nextSlotOpensAt: null,
-          activeHold: { claimId: 'claim-9', componentId: 'comp-9', expiresAt: heldExpires },
+          activeHold: { id: 'claim-9', componentId: 'comp-9', expiresAt: heldExpires },
         });
       }
       if (url === '/api/claims/claim-9/confirm') {
@@ -179,7 +179,7 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
           used: 1,
           limit: 3,
           nextSlotOpensAt: null,
-          activeHold: { claimId: 'claim-10', componentId: 'comp-10', expiresAt: heldExpires },
+          activeHold: { id: 'claim-10', componentId: 'comp-10', expiresAt: heldExpires },
         });
       }
       if (url === '/api/claims/claim-10/confirm') {
@@ -227,9 +227,9 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
     { status: 409, code: 'ACTIVE_HOLD_EXISTS', expectedMsg: /already have an active hold/i, expectedAction: '/me/claims' },
     { status: 409, code: 'QUOTA_EXCEEDED', expectedMsg: /Next slot opens on/i, expectedAction: '/me/claims' },
     { status: 409, code: 'HOLD_EXPIRED', expectedMsg: /hold expired/i, expectedAction: '/' },
-    { status: 409, code: 'NOT_DROPPED_YET', expectedMsg: /not reached its scheduled drop time/i, expectedAction: undefined },
-    { status: 429, code: 'RATE_LIMITED', expectedMsg: /wait 15s/i, expectedAction: undefined },
-    { status: 503, code: 'LOCK_CONTENTION', expectedMsg: /Retry in 4s/i, expectedAction: undefined },
+    { status: 409, code: 'NOT_DROPPED_YET', expectedMsg: /not reached its scheduled drop time/i, expectedAction: '/' },
+    { status: 429, code: 'RATE_LIMITED', expectedMsg: /wait 15s/i, expectedAction: '/' },
+    { status: 503, code: 'LOCK_CONTENTION', expectedMsg: /Retry in 4s/i, expectedAction: '/' },
     { status: 500, code: 'INTERNAL_ERROR', expectedMsg: /ref: req-99/i, expectedAction: undefined },
   ])('maps error $code ($status) to clear message and action', ({ status, code, expectedMsg, expectedAction }) => {
     const err = new ApiError(
@@ -308,7 +308,7 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
             limit: 3,
             nextSlotOpensAt: null,
             activeHold: quotaCalls === 1
-              ? { claimId: 'cl-1', componentId: 'cp-1', expiresAt: '2026-12-06T12:00:02Z' }
+              ? { id: 'cl-1', componentId: 'cp-1', expiresAt: '2026-12-06T12:00:02Z' }
               : null,
           });
         }
@@ -354,7 +354,7 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
           used: expired ? 0 : 1,
           limit: 3,
           nextSlotOpensAt: null,
-          activeHold: expired ? null : { claimId: 'cl-exp', componentId: 'cp-exp', expiresAt: heldExpires },
+          activeHold: expired ? null : { id: 'cl-exp', componentId: 'cp-exp', expiresAt: heldExpires },
         });
       }
       if (url === '/api/claims/cl-exp/confirm') {

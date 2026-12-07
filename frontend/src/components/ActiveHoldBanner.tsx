@@ -55,11 +55,11 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
     setErrorInfo(null);
     setStatusMessage(null);
 
-    const attemptId = `confirm-${activeHold.claimId}`;
+    const attemptId = `confirm-${activeHold.id}`;
     const key = attemptManagerRef.current.getKeyForAttempt(attemptId);
 
     try {
-      const result = await client.confirmClaim(activeHold.claimId, key);
+      const result = await client.confirmClaim(activeHold.id, key);
       if (!mountedRef.current) return;
       attemptManagerRef.current.clearAttempt(attemptId);
       await refreshQuota();
@@ -94,7 +94,7 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
     setStatusMessage(null);
 
     try {
-      await client.cancelClaim(activeHold.claimId);
+      await client.cancelClaim(activeHold.id);
       if (!mountedRef.current) return;
       setConfirmingCancel(false);
       await refreshQuota();
