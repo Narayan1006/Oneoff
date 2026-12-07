@@ -75,7 +75,7 @@ function TopBar() {
         scrolled ? 'bg-surface/94 backdrop-blur-md' : 'bg-surface'
       }`}
     >
-      <div className="mx-auto max-w-[1180px] px-5 sm:px-8">
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
         <div className="grid h-16 grid-cols-[1fr_auto] items-center md:grid-cols-3">
           <Link to="/" className="justify-self-start text-2xl font-semibold tracking-[-0.065em] text-ink">
             OneOff<span className="text-accent-detail">.</span>
@@ -311,7 +311,7 @@ export function AppRoutes() {
       </a>
       <TopBar />
       <ActiveHoldBanner />
-      <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 pb-28 outline-none sm:px-8">
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 pb-20 outline-none sm:px-8 lg:px-10">
         <Routes>
           <Route path="/" element={<DropFeedPage />} />
           <Route path="/components/:id" element={<ComponentDetailPage />} />

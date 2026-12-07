@@ -97,8 +97,8 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
   const hasMoreUpcoming = !isExpandedUpcoming && (droppingSoon.length > 6 || (data ? data.totalPages > 1 : false));
 
   return (
-    <div className="space-y-14 pt-10 md:space-y-20 md:pt-14">
-      <section aria-labelledby="feed-heading" className="space-y-10">
+    <div className="space-y-8 pt-6 md:space-y-10 md:pt-8">
+      <section aria-labelledby="feed-heading" className="space-y-6">
         <div className="grid gap-8 md:grid-cols-[1.45fr_0.55fr] md:items-end">
           <div>
             <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted">
@@ -208,10 +208,10 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
       )}
 
       {!isLoading && !error && items.length > 0 && (
-        <div className="space-y-16 md:space-y-24">
+        <div className="space-y-10 md:space-y-12">
           {liveNow.length > 0 && (
             <section aria-labelledby="section-live">
-              <div className="mb-6 flex items-baseline justify-between border-b border-ink pb-3">
+              <div className="mb-5 flex items-baseline justify-between border-b border-ink pb-3">
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono text-xs tabular-nums text-ink-muted">01</span>
                   <h2 id="section-live" className="text-2xl font-semibold tracking-[-0.04em] text-ink">
@@ -230,7 +230,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
               />
 
               {liveNow.length > 1 && (
-                <div className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {liveNow.slice(1).map((item) => (
                     <ComponentCard
                       key={item.id}
@@ -246,7 +246,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
           {visibleUpcoming.length > 0 && (
             <section
               aria-labelledby="section-upcoming"
-              className="-mx-5 border-y border-ink bg-yellow-tint px-5 py-16 sm:-mx-8 sm:px-8 md:py-20"
+              className="-mx-5 border-y border-ink bg-yellow-tint px-5 py-10 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10 md:py-12"
             >
               <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-baseline gap-3">
