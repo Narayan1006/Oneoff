@@ -1,4 +1,4 @@
-# ADR-014: Refresh Token Storage Strategy (Design Only — Pending Decision)
+# ADR-014: Refresh Token Storage Strategy (Option b — HttpOnly Cookie)
 
 ## Context
 Currently (M10 Steps 1–3), the frontend keeps both the access JWT and refresh JWT strictly in JavaScript memory (`createInMemoryTokenStore`). While this prevents XSS from reading persistent browser storage, any full browser page refresh clears the in-memory session and forces the user to sign in again.
@@ -25,4 +25,4 @@ Currently (M10 Steps 1–3), the frontend keeps both the access JWT and refresh 
 ## Recommendation
 Recommend **Option (b)** (`HttpOnly; Secure; SameSite=Strict` cookie scoped to `/api/auth` with in-memory access token and silent refresh on boot), because OneOff already deploys same-origin behind Nginx (`/api/` proxy in `frontend/nginx.conf`), keeps XSS blast radius minimal (refresh token never touches JS), preserves `ADR-011` rotation/reuse detection, and fixes the page-refresh UX gap.
 
-> **Status**: Proposed — **not implemented yet**; awaiting explicit user approval before modifying auth endpoints or `ApiClient`.
+> **Status**: **Accepted & Implemented** — `oneoff_refresh` is issued on `POST /api/auth/login` and `POST /api/auth/register` (`HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Max-Age=<jwt-refresh-ttl-seconds>`, `Secure=true` by default and enforced in `prod`; `false` permitted only in `dev`, `web`, and `e2e` profiles), rotated via `POST /api/auth/refresh`, and cleared on `POST /api/auth/logout`. Both cookie endpoints enforce `X-OneOff-Refresh: 1` and `Origin`/`Referer` validation against `ALLOWED_ORIGINS` (`403 CSRF_FORBIDDEN`).

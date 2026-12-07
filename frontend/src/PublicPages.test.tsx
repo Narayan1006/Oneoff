@@ -298,7 +298,6 @@ describe('Step 2: Public drop feed, countdown, and component detail page', () =>
 
       const store = createInMemoryTokenStore({
         accessToken: 'acc-1',
-        refreshToken: 'ref-1',
         tokenType: 'Bearer',
         expiresInSeconds: 900,
       });

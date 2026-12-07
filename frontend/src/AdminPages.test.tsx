@@ -21,7 +21,6 @@ function jsonResponse(body: unknown, status = 200) {
 function storeWithToken() {
   return createInMemoryTokenStore({
     accessToken: 'acc-1',
-    refreshToken: 'ref-1',
     tokenType: 'Bearer',
     expiresInSeconds: 900,
   });

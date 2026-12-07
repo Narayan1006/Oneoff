@@ -16,7 +16,7 @@ import { MyComponentsPage } from './pages/MyComponentsPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 function TopBar() {
-  const { user, logout } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -84,7 +84,11 @@ function TopBar() {
           <Link to="/" className="text-ink-muted hover:text-ink">
             Drops
           </Link>
-          {user ? (
+          {isLoading ? (
+            <span className="text-xs text-ink-muted" aria-hidden="true">
+              …
+            </span>
+          ) : user ? (
             <>
               <Link to="/me/claims" className="text-ink-muted hover:text-ink">
                 My Claims
@@ -160,7 +164,11 @@ function TopBar() {
               <Link to="/" onClick={() => setMenuOpen(false)} className="text-ink">
                 Drops
               </Link>
-              {user ? (
+              {isLoading ? (
+            <span className="text-xs text-ink-muted" aria-hidden="true">
+              …
+            </span>
+          ) : user ? (
                 <>
                   <Link to="/me/claims" onClick={() => setMenuOpen(false)} className="text-ink">
                     My Claims

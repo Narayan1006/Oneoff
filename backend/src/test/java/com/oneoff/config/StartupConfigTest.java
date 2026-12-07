@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
 
 class StartupConfigTest {
 
@@ -41,5 +42,29 @@ class StartupConfigTest {
     void passesWhenSecretsValid() {
         SecretValidationConfig config = new SecretValidationConfig(VALID_JWT, true, VALID_ADMIN_PW);
         assertDoesNotThrow(config::validateSecrets);
+    }
+
+    @Test
+    void failsWhenWildcardOriginConfigured() {
+        SecretValidationConfig config = new SecretValidationConfig(
+            VALID_JWT, true, VALID_ADMIN_PW, true, "*", new MockEnvironment()
+        );
+        assertThrows(IllegalStateException.class, config::validateSecrets);
+    }
+
+    @Test
+    void failsInProdWhenRefreshCookieSecureIsFalseOrLocalPasswordUsed() {
+        MockEnvironment prodEnv = new MockEnvironment().withProperty("spring.profiles.active", "prod");
+        prodEnv.setActiveProfiles("prod");
+
+        SecretValidationConfig insecureCookie = new SecretValidationConfig(
+            VALID_JWT, true, VALID_ADMIN_PW, false, "https://oneoff.example.com", prodEnv
+        );
+        assertThrows(IllegalStateException.class, insecureCookie::validateSecrets);
+
+        SecretValidationConfig localAdminPw = new SecretValidationConfig(
+            VALID_JWT, true, "oneoff-local-admin-123", true, "https://oneoff.example.com", prodEnv
+        );
+        assertThrows(IllegalStateException.class, localAdminPw::validateSecrets);
     }
 }

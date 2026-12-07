@@ -24,7 +24,6 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
 function authStore() {
   return createInMemoryTokenStore({
     accessToken: 'acc-1',
-    refreshToken: 'ref-1',
     tokenType: 'Bearer',
     expiresInSeconds: 900,
   });
@@ -450,7 +449,7 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
           ]);
         }
         if (url === '/api/auth/refresh') {
-          return jsonResponse({ accessToken: 'acc-fresh', refreshToken: 'ref-fresh', tokenType: 'Bearer', expiresInSeconds: 900 });
+          return jsonResponse({ accessToken: 'acc-fresh', tokenType: 'Bearer', expiresInSeconds: 900 });
         }
         if (url === '/api/me/components/comp-8/download') {
           dlCalls += 1;
@@ -491,7 +490,7 @@ describe('Step 3: Logged-in claim flows, idempotency, downloads & guards', () =>
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const url = String(input);
       if (url === '/api/auth/login') {
-        return jsonResponse({ accessToken: 'a', refreshToken: 'r', tokenType: 'Bearer', expiresInSeconds: 900 });
+        return jsonResponse({ accessToken: 'a', tokenType: 'Bearer', expiresInSeconds: 900 });
       }
       if (url === '/api/me') return jsonResponse({ id: 'u1', handle: 'returned_user', role: 'MEMBER' });
       if (url === '/api/me/quota') return jsonResponse({ used: 0, limit: 3, nextSlotOpensAt: null, activeHold: null });

@@ -39,6 +39,7 @@ oneoff:
     jwt-secret: ${JWT_SECRET}
     jwt-access-ttl-seconds: ${JWT_ACCESS_TTL_SECONDS:900}
     jwt-refresh-ttl-seconds: ${JWT_REFRESH_TTL_SECONDS:604800}
+    refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:true}
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
     trusted-proxies: ${TRUSTED_PROXIES:}
   admin:

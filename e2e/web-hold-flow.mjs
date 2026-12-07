@@ -38,7 +38,7 @@ async function run() {
   const handle = `webtest_${String(ts).slice(-6)}`;
 
   // 1. Register a fresh member
-  await page.goto(`${BASE_URL}/register`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE_URL}/register`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Handle').fill(handle);
   await page.getByLabel('Password').fill('WebFlowPass123!');
@@ -78,9 +78,14 @@ async function run() {
   await holdBtn.waitFor();
   console.log('CANCEL_RETURNED_TO_AVAILABLE');
 
-  // 4. Re-hold first component, navigate to a second AVAILABLE component (if present) to verify ACTIVE_HOLD_EXISTS
+  // 4. Re-hold first component, reload page (proving HttpOnly refresh cookie restores session), then test ACTIVE_HOLD_EXISTS
   await holdBtn.click();
   await banner.waitFor();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText(`@${handle}`).waitFor();
+  await banner.waitFor();
+  console.log('RELOAD_SESSION_PERSISTED');
 
   await page.getByRole('link', { name: /Back to drops/i }).click();
   await page.waitForURL(`${BASE_URL}/`);
@@ -131,6 +136,14 @@ async function run() {
   );
 
   fs.unlinkSync(tmpZip);
+
+  // 7. Log out, reload page, and confirm signed-out UI
+  await page.getByRole('button', { name: /Sign out/i }).click();
+  await page.getByRole('link', { name: /Sign in/i }).waitFor();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('link', { name: /Sign in/i }).waitFor();
+  console.log('LOGOUT_AND_RELOAD_SIGNED_OUT');
+
   await browser.close();
   console.log('WEB_HOLD_FLOW_PASS');
 }

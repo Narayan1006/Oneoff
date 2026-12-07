@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | **FR-1** | Integration | `AuthAndSecurityIT.registerIgnoresRoleAndHandlesDuplicateEmailSafely` | Testcontainers / CI |
 | **FR-2** | Integration | `AuthAndSecurityIT.loginGenericErrorAndAccessMeAndNoSecretsLogged` | Testcontainers / CI |
-| **FR-3** | Integration | `AuthAndSecurityIT.tokenValidationExpiredTamperedAndTypeChecks` & `refreshRotationReuseDetectionAndLogout` | Testcontainers / CI |
+| **FR-3** | Integration & E2E | `AuthAndSecurityIT.tokenValidationExpiredTamperedAndTypeChecks`, `refreshRotationReuseDetectionCsrfAndLogout`, `e2e/web-hold-flow.mjs` (reload persistence + logout) | Testcontainers / Playwright / CI |
 | **FR-4** | Integration | `AuthAndSecurityIT.roleAuthorizationMemberGets403AndAdminGets200` | Testcontainers / CI |
 | **FR-5** | Integration | `ComponentUploadAndPreviewIT.adminUploadCreatesUpcomingComponentAndPublicEndpointsServeOnlyMetadataAndWatermarkedPreview` | Testcontainers / CI |
 | **FR-6** | Unit | `ZipValidatorTest` (zip slip, zip bomb, disallowed ext, hidden/`node_modules`, too many entries, missing `.jsx`) | JUnit 5 / CI |

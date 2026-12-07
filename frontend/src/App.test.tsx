@@ -25,10 +25,10 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
   it('logs in, displays handle, logs out, and never writes tokens to localStorage or sessionStorage', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ code: 'UNAUTHORIZED', message: 'No cookie' }, 401))
       .mockResolvedValueOnce(
         jsonResponse({
           accessToken: 'acc-1',
-          refreshToken: 'ref-1',
           tokenType: 'Bearer',
           expiresInSeconds: 900,
         }),
@@ -64,6 +64,7 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
   it('shows Retry-After message on 429 and 503 responses', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ code: 'UNAUTHORIZED', message: 'No cookie' }, 401))
       .mockResolvedValueOnce(
         jsonResponse({ code: 'RATE_LIMITED', message: 'Too many requests.' }, 429, { 'Retry-After': '42' }),
       )
@@ -92,7 +93,9 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
 
   it('validates register handle and password length client-side before calling API', async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn<typeof fetch>();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse({ code: 'UNAUTHORIZED', message: 'No cookie' }, 401),
+    );
     const store = createInMemoryTokenStore();
     const client = new ApiClient('', store, fetchMock);
 
@@ -110,13 +113,12 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/8 and 128 characters/i);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/api/auth/register'))).toBe(false);
   });
 
   it('deduplicates concurrent 401 refreshes in ApiClient and retries once', async () => {
     const store = createInMemoryTokenStore({
       accessToken: 'expired-acc',
-      refreshToken: 'valid-ref',
       tokenType: 'Bearer',
       expiresInSeconds: 900,
     });
@@ -124,12 +126,14 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
     let refreshCount = 0;
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
-      const auth = new Headers(init?.headers).get('Authorization');
+      const headers = new Headers(init?.headers);
+      const auth = headers.get('Authorization');
       if (url === '/api/auth/refresh') {
+        expect(headers.get('X-OneOff-Refresh')).toBe('1');
+        expect(init?.credentials).toBe('include');
         refreshCount += 1;
         return jsonResponse({
           accessToken: 'fresh-acc',
-          refreshToken: 'fresh-ref',
           tokenType: 'Bearer',
           expiresInSeconds: 900,
         });
@@ -152,7 +156,6 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
   it('clears tokens and rejects when refresh fails', async () => {
     const store = createInMemoryTokenStore({
       accessToken: 'expired-acc',
-      refreshToken: 'bad-ref',
       tokenType: 'Bearer',
       expiresInSeconds: 900,
     });
@@ -240,7 +243,9 @@ describe('Step 1: Auth screens, ApiClient, Idempotency & ServerTime', () => {
   it('moves focus to page h1 on route change and respects reduced motion', async () => {
     const user = userEvent.setup();
     const store = createInMemoryTokenStore();
-    const fetchMock = vi.fn<typeof fetch>();
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse({ code: 'UNAUTHORIZED', message: 'No cookie' }, 401),
+    );
     const client = new ApiClient('', store, fetchMock);
 
     render(

@@ -16,7 +16,7 @@ export function AuthProvider({
 }: AuthProviderProps) {
   const [user, setUser] = useState<MeResponse | null>(null);
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(tokenStore.getAccessToken()));
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const refreshQuota = useCallback(
     async (signal?: AbortSignal): Promise<QuotaResponse | null> => {
@@ -49,18 +49,22 @@ export function AuthProvider({
   }, [client]);
 
   useEffect(() => {
-    if (!tokenStore.getAccessToken()) {
-      setIsLoading(false);
-      return;
-    }
     const controller = new AbortController();
-    client
-      .me(controller.signal)
-      .then(async (me) => {
+    (async () => {
+      if (!tokenStore.getAccessToken()) {
+        const refreshed = await client.refreshSession();
         if (controller.signal.aborted) return;
-        setUser(me);
-        await refreshQuota(controller.signal);
-      })
+        if (!refreshed) {
+          setUser(null);
+          setQuota(null);
+          return;
+        }
+      }
+      const me = await client.me(controller.signal);
+      if (controller.signal.aborted) return;
+      setUser(me);
+      await refreshQuota(controller.signal);
+    })()
       .catch(() => {
         if (controller.signal.aborted) return;
         tokenStore.clear();
@@ -91,7 +95,6 @@ export function AuthProvider({
   const register = useCallback(
     async (payload: RegisterRequest) => {
       await client.register(payload);
-      await client.login({ email: payload.email, password: payload.password });
       const me = await client.me();
       setUser(me);
       await refreshQuota();

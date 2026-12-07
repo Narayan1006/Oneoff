@@ -26,11 +26,11 @@ With `docker compose --profile e2e` running (`SPRING_PROFILES_ACTIVE=e2e`, `E2E_
 docker run --rm --network oneoff_default -v "${PWD}:/work" -v oneoff_e2e_node_modules:/work/e2e/node_modules -w /work/e2e mcr.microsoft.com/playwright:v1.51.1-noble sh -c "npm ci --no-audit --no-fund && node smoke.mjs"
 ```
 
-## In-Memory Token Tradeoff & `HttpOnly` Cookie Upgrade Path
-- **Current v1 behavior**: Access and refresh JWTs are kept **strictly in memory** (`createInMemoryTokenStore` in `src/api/client.ts`) and are **never** written to `localStorage` or `sessionStorage`. This prevents XSS scripts from reading persistent storage tokens, at the tradeoff that a full browser page refresh clears the in-memory session and requires signing in again.
-- **What `HttpOnly` cookie refresh would require on the backend**:
-  1. `POST /api/auth/login` and `POST /api/auth/refresh` set `Set-Cookie: refresh_token=<token>; HttpOnly; Secure; SameSite=Lax; Path=/api/auth` instead of returning the refresh token in JSON.
-  2. `POST /api/auth/refresh` and `POST /api/auth/logout` read the cookie, and `SecurityConfig` sets `allowCredentials(true)` with explicit `ALLOWED_ORIGINS` (already supported) plus CSRF/Origin header verification on refresh/logout.
+## Token Storage & `HttpOnly` Refresh Cookie (ADR-014 Option B)
+- **Access token**: Kept **strictly in memory** (`createInMemoryTokenStore` in `src/api/client.ts`) and **never** written to `localStorage` or `sessionStorage`, preventing XSS scripts from reading persistent storage tokens.
+- **Refresh token**: Delivered exclusively in an `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` cookie (`oneoff_refresh`, `Secure` enabled by default and enforced in `prod`; `false` only in local HTTP `dev`/`web`/`e2e` profiles). It is never returned in JSON bodies.
+- **Silent startup refresh & single-flight 401 retry**: On app boot, `AuthProvider` calls `POST /api/auth/refresh` once while holding `isLoading = true` (preventing a signed-out UI flash), then loads `/api/me` and `/api/me/quota`. Concurrent `401` responses share one in-flight refresh promise.
+- **CSRF defense**: `POST /api/auth/refresh` and `POST /api/auth/logout` require both `X-OneOff-Refresh: 1` and a matching `Origin` (or `Referer` fallback) against `ALLOWED_ORIGINS`. Tradeoff: cross-origin deployments must list the exact frontend origin in `ALLOWED_ORIGINS` (wildcard `*` is rejected at startup).
 
 ## CORS & `ALLOWED_ORIGINS`
 - In local Vite dev (`npm run dev`), `vite.config.ts` proxies `/api` to `http://localhost:8080`.

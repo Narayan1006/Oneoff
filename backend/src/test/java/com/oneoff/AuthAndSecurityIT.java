@@ -78,11 +78,22 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(payload))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.role").value("MEMBER"))
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andExpect(jsonPath("$.tokenType").value("Bearer"))
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
             .andExpect(jsonPath("$.passwordHash").doesNotExist())
             .andReturn();
 
+        String regCookie = res.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+        assertThat(regCookie).contains("oneoff_refresh=").contains("HttpOnly").contains("Secure")
+            .contains("SameSite=Strict").contains("Path=/api/auth").contains("Max-Age=604800");
         assertThat(res.getResponse().getContentAsString()).doesNotContain("StrongPassword123!");
+
+        // Verify role in /api/me is MEMBER
+        String regAccess = objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asText();
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + regAccess))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("MEMBER"));
 
         mockMvc.perform(post("/api/auth/register")
                 .with(remoteAddr("10.0.0.2"))
@@ -120,10 +131,21 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         assertThat(objectMapper.readTree(unknownMsg).get("message").asText())
             .isEqualTo(objectMapper.readTree(wrongPwMsg).get("message").asText());
 
-        // Valid login + GET /api/me
-        JsonNode tokens = loginUser(email, password, "10.0.1.4");
+        // Valid login + GET /api/me + cookie flags check
+        MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
+                .with(remoteAddr("10.0.1.4"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
+            .andReturn();
+        JsonNode tokens = objectMapper.readTree(loginRes.getResponse().getContentAsString());
         String accessToken = tokens.get("accessToken").asText();
-        String refreshToken = tokens.get("refreshToken").asText();
+        String setCookie = loginRes.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+        assertThat(setCookie).contains("oneoff_refresh=").contains("HttpOnly").contains("Secure")
+            .contains("SameSite=Strict").contains("Path=/api/auth").contains("Max-Age=604800");
+        assertThat(setCookie).doesNotContain(accessToken);
+        String refreshToken = extractRefreshCookieValue(loginRes);
 
         mockMvc.perform(get("/api/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
@@ -142,10 +164,11 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         String email = "tok_" + UUID.randomUUID() + "@example.com";
         String username = "tu_" + UUID.randomUUID().toString().substring(0, 8);
         registerMember(email, username, "StrongPassword123!", "10.0.2.1");
-        JsonNode tokens = loginUser(email, "StrongPassword123!", "10.0.2.2");
+        MvcResult loginRes = loginResult(email, "StrongPassword123!", "10.0.2.2");
+        JsonNode tokens = objectMapper.readTree(loginRes.getResponse().getContentAsString());
 
         String accessToken = tokens.get("accessToken").asText();
-        String refreshToken = tokens.get("refreshToken").asText();
+        String refreshToken = extractRefreshCookieValue(loginRes);
 
         // Missing token -> 401
         mockMvc.perform(get("/api/me"))
@@ -180,51 +203,76 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
 
         // Access token rejected as refresh token -> 401
         mockMvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"%s\"}".formatted(accessToken)))
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", accessToken)))
             .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void refreshRotationReuseDetectionAndLogout() throws Exception {
+    void refreshRotationReuseDetectionCsrfAndLogout() throws Exception {
         String email = "rot_" + UUID.randomUUID() + "@example.com";
         String username = "ru_" + UUID.randomUUID().toString().substring(0, 8);
         registerMember(email, username, "StrongPassword123!", "10.0.3.1");
-        JsonNode tokens1 = loginUser(email, "StrongPassword123!", "10.0.3.2");
-        String refresh1 = tokens1.get("refreshToken").asText();
+        MvcResult login1 = loginResult(email, "StrongPassword123!", "10.0.3.2");
+        String refresh1 = extractRefreshCookieValue(login1);
 
-        // Rotate refresh1 -> tokens2
+        // Missing X-OneOff-Refresh header -> 403 CSRF_FORBIDDEN
+        mockMvc.perform(post("/api/auth/refresh")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", refresh1)))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("CSRF_FORBIDDEN"));
+
+        // Foreign Origin -> 403
+        mockMvc.perform(post("/api/auth/refresh")
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "https://evil.example.com")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", refresh1)))
+            .andExpect(status().isForbidden());
+
+        // Rotate refresh1 -> refresh2
         MvcResult rotRes = mockMvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"%s\"}".formatted(refresh1)))
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", refresh1)))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.refreshToken").doesNotExist())
             .andReturn();
-        JsonNode tokens2 = objectMapper.readTree(rotRes.getResponse().getContentAsString());
-        String refresh2 = tokens2.get("refreshToken").asText();
+        String refresh2 = extractRefreshCookieValue(rotRes);
         assertThat(refresh2).isNotEqualTo(refresh1);
 
         // Reuse of already-rotated refresh1 -> 401 AND revokes refresh2 as well
         mockMvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"%s\"}".formatted(refresh1)))
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", refresh1)))
             .andExpect(status().isUnauthorized());
 
         mockMvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"%s\"}".formatted(refresh2)))
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", refresh2)))
             .andExpect(status().isUnauthorized());
 
-        // Login again, then logout revokes the new refresh token
-        JsonNode tokens3 = loginUser(email, "StrongPassword123!", "10.0.3.3");
-        mockMvc.perform(post("/api/auth/logout")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens3.get("accessToken").asText())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"%s\"}".formatted(tokens3.get("refreshToken").asText())))
-            .andExpect(status().isNoContent());
+        // Login again, then logout revokes the new refresh token and clears cookie
+        MvcResult login3 = loginResult(email, "StrongPassword123!", "10.0.3.3");
+        String access3 = objectMapper.readTree(login3.getResponse().getContentAsString()).get("accessToken").asText();
+        String refresh3 = extractRefreshCookieValue(login3);
+        MvcResult logoutRes = mockMvc.perform(post("/api/auth/logout")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + access3)
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", refresh3)))
+            .andExpect(status().isNoContent())
+            .andReturn();
+        assertThat(logoutRes.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+            .contains("oneoff_refresh=").contains("Max-Age=0");
 
         mockMvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"%s\"}".formatted(tokens3.get("refreshToken").asText())))
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", refresh3)))
             .andExpect(status().isUnauthorized());
     }
 
@@ -255,8 +303,8 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         String email = "par_" + UUID.randomUUID() + "@example.com";
         String username = "pu_" + UUID.randomUUID().toString().substring(0, 8);
         registerMember(email, username, "StrongPassword123!", "10.0.6.1");
-        JsonNode tokens = loginUser(email, "StrongPassword123!", "10.0.6.2");
-        String sharedRefresh = tokens.get("refreshToken").asText();
+        MvcResult loginPar = loginResult(email, "StrongPassword123!", "10.0.6.2");
+        String sharedRefresh = extractRefreshCookieValue(loginPar);
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -277,8 +325,9 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
         assertThat(failures.get()).isEqualTo(1);
         // Reuse detection from the losing thread must have revoked the winner's token too
         mockMvc.perform(post("/api/auth/refresh")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"refreshToken\":\"%s\"}".formatted(winnerRefresh[0])))
+                .header("X-OneOff-Refresh", "1")
+                .header("Origin", "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie("oneoff_refresh", winnerRefresh[0])))
             .andExpect(status().isUnauthorized());
     }
 
@@ -373,13 +422,29 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
             .andExpect(status().isCreated());
     }
 
-    private JsonNode loginUser(String email, String password, String ip) throws Exception {
-        MvcResult res = mockMvc.perform(post("/api/auth/login")
+    private MvcResult loginResult(String email, String password, String ip) throws Exception {
+        return mockMvc.perform(post("/api/auth/login")
                 .with(remoteAddr(ip))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password)))
             .andExpect(status().isOk())
             .andReturn();
+    }
+
+    private JsonNode loginUser(String email, String password, String ip) throws Exception {
+        MvcResult res = loginResult(email, password, ip);
         return objectMapper.readTree(res.getResponse().getContentAsString());
+    }
+
+    private String extractRefreshCookieValue(MvcResult res) {
+        String header = res.getResponse().getHeader(HttpHeaders.SET_COOKIE);
+        assertThat(header).isNotBlank();
+        for (String part : header.split(";")) {
+            String trimmed = part.trim();
+            if (trimmed.startsWith("oneoff_refresh=")) {
+                return trimmed.substring("oneoff_refresh=".length());
+            }
+        }
+        throw new AssertionError("Missing oneoff_refresh cookie in Set-Cookie: " + header);
     }
 }

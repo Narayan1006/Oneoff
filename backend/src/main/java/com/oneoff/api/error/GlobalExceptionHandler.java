@@ -1,5 +1,6 @@
 package com.oneoff.api.error;
 
+import com.oneoff.api.AuthController.CsrfForbiddenException;
 import com.oneoff.api.AuthController.RateLimitExceededException;
 import com.oneoff.service.AuthService.DuplicateResourceException;
 import com.oneoff.service.AuthService.UnauthorizedException;
@@ -39,6 +40,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(CsrfForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleCsrfForbidden(CsrfForbiddenException ex) {
+        return build(HttpStatus.FORBIDDEN, "CSRF_FORBIDDEN", ex.getMessage());
+    }
 
     @ExceptionHandler({NoResourceFoundException.class, ResourceNotFoundException.class})
     public ResponseEntity<ErrorResponse> handleNotFound(Exception ex) {

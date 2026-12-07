@@ -75,6 +75,11 @@ public class AuthService {
     }
 
     @Transactional
+    public TokenPair issueTokenPairForUser(User user) {
+        return issueTokenPair(user, UUID.randomUUID());
+    }
+
+    @Transactional
     public TokenPair login(String email, String password) {
         User user = userRepository.findByEmailIgnoreCase(email.trim())
             .orElseThrow(() -> new UnauthorizedException("Invalid credentials."));
@@ -134,6 +139,18 @@ public class AuthService {
             return;
         }
         refreshTokenRepository.revokeAllActiveForUser(authenticatedUserId);
+    }
+
+    @Transactional
+    public void logoutByRefreshToken(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            return;
+        }
+        String tokenHash = jwtService.hashToken(rawRefreshToken);
+        refreshTokenRepository.findByTokenHash(tokenHash).ifPresent(rt -> {
+            rt.revoke(null);
+            refreshTokenRepository.save(rt);
+        });
     }
 
     private TokenPair issueTokenPair(User user, UUID familyId) {

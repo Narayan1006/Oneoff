@@ -4,7 +4,7 @@
 OneOff needs stateless API authentication for a React SPA while still supporting secure session revocation, logout, and stolen-token detection.
 
 ## Decision
-Issue **short-lived JWT access tokens (15 minutes)** with an explicit `type: "ACCESS"` claim, paired with **long-lived refresh tokens (7 days, `type: "REFRESH"`)** whose SHA-256 hashes are stored in PostgreSQL (`refresh_tokens`). Refresh tokens **rotate on every use**, are revoked on logout, and reuse of an already-rotated token revokes all active refresh tokens for that user.
+Issue **short-lived JWT access tokens (15 minutes)** with an explicit `type: "ACCESS"` claim (kept strictly in JS memory), paired with **long-lived refresh tokens (7 days, `type: "REFRESH"`)** delivered exclusively in an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie (`oneoff_refresh`, `Secure` enforced in `prod` per `ADR-014`) whose SHA-256 hashes are stored in PostgreSQL (`refresh_tokens`). Refresh tokens **rotate on every use**, are revoked on logout, and reuse of an already-rotated token revokes all active refresh tokens for that user.
 
 ## Alternatives
 1. **Server-Side Sessions (Cookie + Session Store)** — trivial revocation, but requires sticky/shared session state (Redis) and CSRF protection across SPA/API origins.

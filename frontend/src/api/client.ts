@@ -12,7 +12,6 @@ import type {
   OwnedComponentSummary,
   QuotaResponse,
   RegisterRequest,
-  RegisterResponse,
   TokenResponse,
   UploadMetadataRequest,
 } from './types';
@@ -44,20 +43,18 @@ export class ApiError extends Error {
 
 export interface TokenStore {
   getAccessToken(): string | null;
-  getRefreshToken(): string | null;
   setTokens(tokens: TokenResponse): void;
   clear(): void;
 }
 
 /**
- * Pure in-memory token store. Never writes access or refresh tokens to
- * localStorage or sessionStorage.
+ * Pure in-memory access token store. Never writes tokens to
+ * localStorage or sessionStorage; refresh tokens live in HttpOnly cookies.
  */
 export function createInMemoryTokenStore(initial?: TokenResponse): TokenStore {
   let current: TokenResponse | null = initial ?? null;
   return {
     getAccessToken: () => current?.accessToken ?? null,
-    getRefreshToken: () => current?.refreshToken ?? null,
     setTokens: (tokens) => {
       current = tokens;
     },
@@ -141,6 +138,7 @@ export class ApiClient {
 
     const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
       ...init,
+      credentials: init.credentials ?? 'include',
       headers,
     });
     syncServerOffsetFromDateHeader(res.headers.get('Date'));
@@ -155,6 +153,7 @@ export class ApiClient {
         retryHeaders.set('Authorization', `Bearer ${refreshedAccess}`);
         const retryRes = await this.fetchImpl(`${this.baseUrl}${path}`, {
           ...init,
+          credentials: init.credentials ?? 'include',
           headers: retryHeaders,
         });
         syncServerOffsetFromDateHeader(retryRes.headers.get('Date'));
@@ -179,21 +178,22 @@ export class ApiClient {
     return this.parseResponse<T>(res);
   }
 
+  async refreshSession(): Promise<boolean> {
+    const token = await this.tryRefreshSingleFlight();
+    return Boolean(token);
+  }
+
   private async tryRefreshSingleFlight(): Promise<string | null> {
     if (this.refreshInFlight) {
       return this.refreshInFlight;
-    }
-    const refreshToken = this.tokenStore.getRefreshToken();
-    if (!refreshToken) {
-      return null;
     }
 
     this.refreshInFlight = (async () => {
       try {
         const res = await this.fetchImpl(`${this.baseUrl}/api/auth/refresh`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken }),
+          credentials: 'include',
+          headers: { 'X-OneOff-Refresh': '1' },
         });
         syncServerOffsetFromDateHeader(res.headers.get('Date'));
         if (!res.ok) {
@@ -246,12 +246,14 @@ export class ApiClient {
     );
   }
 
-  register(payload: RegisterRequest): Promise<RegisterResponse> {
-    return this.request<RegisterResponse>(
+  async register(payload: RegisterRequest): Promise<TokenResponse> {
+    const tokens = await this.request<TokenResponse>(
       '/api/auth/register',
       { method: 'POST', body: JSON.stringify(payload) },
       { skipAuth: true, retryOn401: false },
     );
+    this.tokenStore.setTokens(tokens);
+    return tokens;
   }
 
   async login(payload: LoginRequest): Promise<TokenResponse> {
@@ -265,13 +267,12 @@ export class ApiClient {
   }
 
   async logout(): Promise<void> {
-    const refreshToken = this.tokenStore.getRefreshToken();
     try {
       await this.request<void>(
         '/api/auth/logout',
         {
           method: 'POST',
-          body: JSON.stringify({ refreshToken }),
+          headers: { 'X-OneOff-Refresh': '1' },
         },
         { retryOn401: false },
       );

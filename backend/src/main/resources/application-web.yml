@@ -1,0 +1,4 @@
+# Web profile: local HTTP compose stack behind nginx on port 5173.
+oneoff:
+  security:
+    refresh-cookie-secure: false

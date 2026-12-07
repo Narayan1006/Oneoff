@@ -3,5 +3,7 @@
 oneoff:
   e2e:
     enabled: ${E2E_ENABLED:false}
+  security:
+    refresh-cookie-secure: false
   claims:
     hold-ttl-seconds: 60
