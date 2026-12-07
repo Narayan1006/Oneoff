@@ -20,7 +20,7 @@
 | **FR-6** | Unit | `ZipValidatorTest` (zip slip, zip bomb, disallowed ext, hidden/`node_modules`, too many entries, missing `.jsx`) | JUnit 5 / CI |
 | **FR-7** | Unit | `ZipValidatorTest` & `ComponentService` (stream-only inspection, zero `ProcessBuilder`/execution) | JUnit 5 / CI |
 | **FR-8** | Unit | `ImagePreviewProcessorTest` (`rejectsFakeImageWithPngExtension`, `rejectsOversizedPixelDimensionsBeforeFullDecode`) | JUnit 5 / CI |
-| **FR-9** | Unit / Integration | `ImagePreviewProcessorTest.resizesToMax800DiffersFromOriginalAndBurnsWatermarkPixels` & `ComponentUploadAndPreviewIT` | JUnit 5 + Testcontainers |
+| **FR-9** | Unit / Integration | `ImagePreviewProcessorTest.resizesToMax800DiffersFromOriginalAndBurnsWatermarkPixels`, `ImagePreviewProcessorTest.twoPassWatermarkMeetsMinimumContrastOnLightDarkMidGreyAndSaturatedBackgrounds` (`>= 1.50:1` across white, `#FFFDF6`, mid-grey, black, cobalt) & `ComponentUploadAndPreviewIT` | JUnit 5 + Testcontainers |
 | **FR-10** | *(Retired — GIF out of scope for v1)* | N/A | N/A |
 | **FR-11** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (idempotent bulk flip, leaves `ACQUIRED`/`AVAILABLE` untouched) | Testcontainers / CI |
 | **FR-12** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (fixed `Clock` at `dropAt` without job) | Testcontainers / CI |

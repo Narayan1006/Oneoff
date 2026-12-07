@@ -7,3 +7,9 @@ e2e/node_modules/
 *.log
 .DS_Store
 Thumbs.db
+seed-components/components/
+seed-components/out/
+seed-components/tools/node_modules/
+seed-components/tools/dist/
+seed-components/**/*.zip
+seed-components/**/*.png

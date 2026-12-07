@@ -109,10 +109,67 @@ class ImagePreviewProcessorTest {
         assertThat(differingPixels).isGreaterThan(50);
     }
 
+    @Test
+    void twoPassWatermarkMeetsMinimumContrastOnLightDarkMidGreyAndSaturatedBackgrounds() throws Exception {
+        Color[] backgrounds = {
+            Color.WHITE,
+            new Color(0xFF, 0xFD, 0xF6), // cream #FFFDF6
+            new Color(128, 128, 128),    // mid-grey
+            Color.BLACK,
+            new Color(30, 58, 138)       // saturated cobalt
+        };
+        for (Color bg : backgrounds) {
+            byte[] png = createSolidPng(1200, 900, bg);
+            ProcessedImage result = processor.process(new ByteArrayInputStream(png));
+
+            // Downscaled to max width 800, valid JPEG magic bytes, and differs from original
+            assertThat(result.previewWidth()).isEqualTo(800);
+            assertThat(result.previewHeight()).isEqualTo(600);
+            byte[] jpeg = result.previewJpegBytes();
+            assertThat(jpeg[0]).isEqualTo((byte) 0xFF);
+            assertThat(jpeg[1]).isEqualTo((byte) 0xD8);
+            assertThat(jpeg[2]).isEqualTo((byte) 0xFF);
+            assertThat(jpeg).isNotEqualTo(png);
+
+            BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(jpeg));
+            double bgLum = relativeLuminance(bg.getRGB());
+            double maxContrast = 1.0;
+            for (int y = 0; y < decoded.getHeight(); y += 2) {
+                for (int x = 0; x < decoded.getWidth(); x += 2) {
+                    double pxLum = relativeLuminance(decoded.getRGB(x, y));
+                    double ratio = (Math.max(bgLum, pxLum) + 0.05) / (Math.min(bgLum, pxLum) + 0.05);
+                    if (ratio > maxContrast) {
+                        maxContrast = ratio;
+                    }
+                }
+            }
+            // Threshold 1.50:1 ensures either the dark pass (30,30,30 @ 0.30) or light pass (220,220,220 @ 0.35)
+            // creates clear pixel separation on white/cream (~1.91:1), mid-grey (~1.51:1), black (~2.48:1), and saturated tones.
+            assertThat(maxContrast)
+                .as("Minimum 1.50:1 watermark luminance contrast on background RGB(%d,%d,%d)", bg.getRed(), bg.getGreen(), bg.getBlue())
+                .isGreaterThanOrEqualTo(1.50);
+        }
+    }
+
+    private static double relativeLuminance(int rgb) {
+        double r = linearize(((rgb >> 16) & 0xFF) / 255.0);
+        double g = linearize(((rgb >> 8) & 0xFF) / 255.0);
+        double b = linearize((rgb & 0xFF) / 255.0);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    private static double linearize(double c) {
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
     private static byte[] createSolidPng(int width, int height) throws Exception {
+        return createSolidPng(width, height, new Color(20, 40, 120));
+    }
+
+    private static byte[] createSolidPng(int width, int height, Color bg) throws Exception {
         BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
-        g.setColor(new Color(20, 40, 120));
+        g.setColor(bg);
         g.fillRect(0, 0, width, height);
         g.dispose();
         ByteArrayOutputStream baos = new ByteArrayOutputStream();

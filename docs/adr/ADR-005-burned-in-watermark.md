@@ -4,7 +4,7 @@
 Public previews must be attractive enough to evaluate, but degraded enough that raw high-res assets are not given away for free.
 
 ## Decision
-Store Admin-uploaded original images in **private storage** (never served) and generate a **downscaled (max 800px), compressed, tiled-watermark image** on upload, burning the watermark directly into the pixel data. Watermark strength is configurable by Admin.
+Store Admin-uploaded original images in **private storage** (never served) and generate a **downscaled (max 800px), compressed, tiled-watermark JPEG** on upload, burning a **two-pass diagonal watermark** directly into the pixel data: a dark pass (`rgb(30,30,30)` at `0.30` alpha, offset by `2px`) plus a light pass (`rgb(220,220,220)` at `0.35` alpha). Text, light/dark opacities, angle, and offset are configurable via `oneoff.watermark.*`. Existing previews are not regenerated automatically; re-upload affected components via `POST /api/admin/components` (or re-seed in `e2e`) to apply the updated watermark.
 
 ## Alternatives
 1. **CSS / HTML Overlay Watermark** — trivial to bypass via browser DevTools or direct image URL access.

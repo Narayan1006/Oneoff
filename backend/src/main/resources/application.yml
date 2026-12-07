@@ -63,6 +63,9 @@ oneoff:
   watermark:
     text: ${WATERMARK_TEXT:ONEOFF PREVIEW}
     opacity: ${WATERMARK_OPACITY:0.35}
+    dark-opacity: ${WATERMARK_DARK_OPACITY:0.30}
+    angle-degrees: ${WATERMARK_ANGLE_DEGREES:-30}
+    offset-px: ${WATERMARK_OFFSET_PX:2}
   drops:
     per-day: ${DROPS_PER_DAY:2}
     time-local: "${DROPS_TIME_LOCAL:20:00}"

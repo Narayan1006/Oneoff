@@ -21,6 +21,7 @@ import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -37,7 +38,25 @@ public class ImagePreviewProcessor {
     private final float jpegQuality;
     private final String watermarkText;
     private final float watermarkOpacity;
+    private final float watermarkDarkOpacity;
+    private final double watermarkAngleDegrees;
+    private final int watermarkOffsetPx;
 
+    public ImagePreviewProcessor(
+        long maxFileBytes,
+        int maxInputWidth,
+        int maxInputHeight,
+        long maxInputPixels,
+        int previewMaxWidth,
+        float jpegQuality,
+        String watermarkText,
+        float watermarkOpacity
+    ) {
+        this(maxFileBytes, maxInputWidth, maxInputHeight, maxInputPixels, previewMaxWidth, jpegQuality,
+            watermarkText, watermarkOpacity, 0.30f, -30.0, 2);
+    }
+
+    @Autowired
     public ImagePreviewProcessor(
         @Value("${oneoff.upload.image.max-bytes:5242880}") long maxFileBytes,
         @Value("${oneoff.upload.image.max-width:4096}") int maxInputWidth,
@@ -46,8 +65,14 @@ public class ImagePreviewProcessor {
         @Value("${oneoff.upload.image.preview-max-width:800}") int previewMaxWidth,
         @Value("${oneoff.upload.image.jpeg-quality:0.75}") float jpegQuality,
         @Value("${oneoff.watermark.text:ONEOFF PREVIEW}") String watermarkText,
-        @Value("${oneoff.watermark.opacity:0.35}") float watermarkOpacity
+        @Value("${oneoff.watermark.opacity:0.35}") float watermarkOpacity,
+        @Value("${oneoff.watermark.dark-opacity:0.30}") float watermarkDarkOpacity,
+        @Value("${oneoff.watermark.angle-degrees:-30}") double watermarkAngleDegrees,
+        @Value("${oneoff.watermark.offset-px:2}") int watermarkOffsetPx
     ) {
+        if (watermarkText == null || watermarkText.isBlank()) {
+            throw new IllegalArgumentException("oneoff.watermark.text must not be blank");
+        }
         this.maxFileBytes = maxFileBytes;
         this.maxInputWidth = maxInputWidth;
         this.maxInputHeight = maxInputHeight;
@@ -55,7 +80,10 @@ public class ImagePreviewProcessor {
         this.previewMaxWidth = previewMaxWidth;
         this.jpegQuality = jpegQuality;
         this.watermarkText = watermarkText;
-        this.watermarkOpacity = watermarkOpacity;
+        this.watermarkOpacity = Math.clamp(watermarkOpacity, 0.05f, 0.9f);
+        this.watermarkDarkOpacity = Math.clamp(watermarkDarkOpacity, 0.05f, 0.9f);
+        this.watermarkAngleDegrees = Math.clamp(watermarkAngleDegrees, -85.0, 85.0);
+        this.watermarkOffsetPx = Math.clamp(watermarkOffsetPx, 1, 6);
     }
 
     public ProcessedImage process(InputStream rawStream) {
@@ -120,8 +148,6 @@ public class ImagePreviewProcessor {
         Graphics2D g = image.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.clamp(watermarkOpacity, 0.05f, 0.9f)));
-            g.setColor(new Color(220, 220, 220));
             int fontSize = Math.max(16, image.getWidth() / 22);
             g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, fontSize));
 
@@ -131,15 +157,29 @@ public class ImagePreviewProcessor {
             int stepY = fontSize * 3;
 
             AffineTransform orig = g.getTransform();
-            g.rotate(Math.toRadians(-30), image.getWidth() / 2.0, image.getHeight() / 2.0);
-            for (int y = -image.getHeight(); y < image.getHeight() * 2; y += stepY) {
-                for (int x = -image.getWidth(); x < image.getWidth() * 2; x += stepX) {
-                    g.drawString(watermarkText, x, y);
-                }
-            }
+            g.rotate(Math.toRadians(watermarkAngleDegrees), image.getWidth() / 2.0, image.getHeight() / 2.0);
+
+            // Pass 1: dark shadow pass offset by watermarkOffsetPx so text stays legible on white/cream
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, watermarkDarkOpacity));
+            g.setColor(new Color(30, 30, 30));
+            drawTiledText(g, image.getWidth(), image.getHeight(), stepX, stepY, watermarkOffsetPx, watermarkOffsetPx);
+
+            // Pass 2: light pass so text stays legible on dark and saturated backgrounds
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, watermarkOpacity));
+            g.setColor(new Color(220, 220, 220));
+            drawTiledText(g, image.getWidth(), image.getHeight(), stepX, stepY, 0, 0);
+
             g.setTransform(orig);
         } finally {
             g.dispose();
+        }
+    }
+
+    private void drawTiledText(Graphics2D g, int width, int height, int stepX, int stepY, int dx, int dy) {
+        for (int y = -height; y < height * 2; y += stepY) {
+            for (int x = -width; x < width * 2; x += stepX) {
+                g.drawString(watermarkText, x + dx, y + dy);
+            }
         }
     }
 
