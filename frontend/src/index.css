@@ -10,9 +10,12 @@
   --color-accent-detail: #F2B705;
   --color-accent-ink: #1C1A14;
   --color-ink: #1C1A14;
-  /* Darkened from #7A7565 (4.54:1) to #686354 (~5.8:1 on #FFFDF6) for solid AA contrast */
+  /* Darkened from #7A7565 (4.54:1) to #686354 (5.88:1 on #FFFDF6) for solid AA contrast */
   --color-ink-muted: #686354;
+  /* Decorative hairline for cards/dividers */
   --color-border: rgba(28, 26, 20, 0.10);
+  /* Form control border >= 3.0:1 against both #FFFDF6 (3.21:1) and #FFFFFF (3.27:1) */
+  --color-control-border: #948E7D;
   --color-danger: #991B1B;
   --color-danger-bg: #FEF2F2;
   --color-success: #166534;
@@ -53,9 +56,32 @@
 }
 
 .marker-highlight {
+  position: relative;
+  display: inline-block;
+  z-index: 0;
+  padding: 0 0.08em;
+}
+
+.marker-highlight::after {
+  content: "";
+  position: absolute;
+  left: -0.04em;
+  right: -0.04em;
+  bottom: 0.06em;
+  height: 0.44em;
   background-color: #FFF1B8;
-  padding: 0 0.22em;
-  border-radius: 6px;
+  border-radius: 4px;
+  transform: rotate(-1deg);
+  z-index: -1;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

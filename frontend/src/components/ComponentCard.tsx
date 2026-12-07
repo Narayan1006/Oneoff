@@ -13,7 +13,7 @@ interface ComponentCardProps {
 function StatusChip({ item }: { item: ComponentSummary }) {
   if (item.status === 'AVAILABLE') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-ink">
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink">
         <span className="h-2 w-2 rounded-full bg-accent-detail" aria-hidden="true" />
         Live now
       </span>
@@ -21,21 +21,21 @@ function StatusChip({ item }: { item: ComponentSummary }) {
   }
   if (item.status === 'UPCOMING') {
     return (
-      <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-ink-muted">
+      <span className="inline-flex items-center text-xs font-medium text-ink-muted">
         Dropping soon
       </span>
     );
   }
   if (item.status === 'HELD') {
     return (
-      <span className="inline-flex items-center rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-medium text-ink-muted">
+      <span className="inline-flex items-center text-xs font-medium text-ink-muted">
         Held
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-ink">
-      Acquired by <span className="ml-1 font-serif text-sm italic">@{item.acquiredBy ?? 'owner'}</span>
+    <span className="inline-flex items-center text-xs font-medium text-ink">
+      Acquired by <span className="ml-1 font-serif text-[1.08em] italic">@{item.acquiredBy ?? 'owner'}</span>
     </span>
   );
 }
@@ -74,14 +74,68 @@ export function ComponentCard({
     );
   }
 
+  if (featured) {
+    return (
+      <article className="animate-fade-up group grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
+        <Link to={`/components/${item.id}`} className="block lg:col-span-7">
+          <div className="aspect-[4/3] w-full max-w-[630px] overflow-hidden rounded-[20px] border border-border bg-surface-elevated transition-[transform,border-color] duration-200 motion-reduce:transition-none group-hover:-translate-y-0.5 group-hover:border-ink/25">
+            <img
+              src={previewBaseResolver(item.previewUrl)}
+              alt={`${item.title} watermarked preview`}
+              className="h-full w-full object-cover"
+            />
+          </div>
+        </Link>
+
+        <div className="flex flex-col gap-4 lg:col-span-5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-xs text-ink-muted">
+              {item.category}
+            </span>
+            <StatusChip item={item} />
+          </div>
+
+          <Link
+            to={`/components/${item.id}`}
+            className="text-2xl font-semibold tracking-tight text-ink hover:underline sm:text-3xl"
+          >
+            {item.title}
+          </Link>
+
+          <p className="line-clamp-2 text-sm leading-relaxed text-ink-muted">
+            {item.description}
+          </p>
+
+          {item.tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Component tags">
+              {item.tags.slice(0, 4).map((tag) => (
+                <li
+                  key={tag}
+                  className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-xs text-ink-muted"
+                >
+                  {tag}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="pt-1">
+            <Link
+              to={`/components/${item.id}`}
+              className="inline-flex items-center rounded-full bg-accent px-5 py-2 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
+            >
+              View →
+            </Link>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   return (
-    <article
-      className={`animate-fade-up group flex flex-col overflow-hidden rounded-[20px] border border-border bg-surface-elevated transition hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(28,26,20,0.06)] ${
-        featured ? 'md:col-span-2' : ''
-      }`}
-    >
-      <Link to={`/components/${item.id}`} className="block p-3 pb-0">
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-[14px] border border-border bg-surface">
+    <article className="animate-fade-up group flex flex-col gap-3.5">
+      <Link to={`/components/${item.id}`} className="block">
+        <div className="aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated transition-[transform,border-color] duration-200 motion-reduce:transition-none group-hover:-translate-y-0.5 group-hover:border-ink/25">
           <img
             src={previewBaseResolver(item.previewUrl)}
             alt={`${item.title} watermarked preview`}
@@ -91,9 +145,9 @@ export function ComponentCard({
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex flex-1 flex-col gap-2 px-1">
         <div className="flex items-start justify-between gap-3">
-          <Link to={`/components/${item.id}`} className="text-lg font-medium tracking-tight text-ink hover:underline">
+          <Link to={`/components/${item.id}`} className="text-base font-medium tracking-tight text-ink hover:underline">
             {item.title}
           </Link>
           <span className="shrink-0 rounded-full border border-border px-2.5 py-0.5 font-mono text-xs text-ink-muted">
@@ -107,13 +161,13 @@ export function ComponentCard({
             <Countdown
               targetIso={item.dropAt}
               labelPrefix="Drops in"
-              className="font-mono text-xl font-medium tabular-nums text-ink"
+              className="font-mono text-base font-medium tabular-nums text-ink"
             />
           )}
         </div>
 
         {item.tags.length > 0 && (
-          <ul className="mt-auto flex flex-wrap gap-1.5 pt-2" aria-label="Component tags">
+          <ul className="mt-auto flex flex-wrap gap-1.5 pt-1" aria-label="Component tags">
             {item.tags.slice(0, 4).map((tag) => (
               <li
                 key={tag}

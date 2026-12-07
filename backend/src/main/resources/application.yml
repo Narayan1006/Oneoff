@@ -62,8 +62,8 @@ oneoff:
     public-preview-root: ${STORAGE_PUBLIC_PREVIEW_ROOT:/data/public-previews}
   watermark:
     text: ${WATERMARK_TEXT:ONEOFF PREVIEW}
-    opacity: ${WATERMARK_OPACITY:0.35}
-    dark-opacity: ${WATERMARK_DARK_OPACITY:0.30}
+    opacity: ${WATERMARK_OPACITY:0.24}
+    dark-opacity: ${WATERMARK_DARK_OPACITY:0.21}
     angle-degrees: ${WATERMARK_ANGLE_DEGREES:-30}
     offset-px: ${WATERMARK_OFFSET_PX:2}
     step-x-gap: ${WATERMARK_STEP_X_GAP:60}

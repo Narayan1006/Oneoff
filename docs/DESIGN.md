@@ -17,14 +17,18 @@ All palette tokens live in `frontend/src/index.css` under `@theme`.
 | `--color-ink` | `#1C1A14` | Primary text, headings, CTA ink |
 | `--color-ink-muted` | `#686354` | Secondary copy, labels, timestamps |
 | `--color-border` | `rgba(28, 26, 20, 0.10)` | Hairline borders and dividers |
+| `--color-control-border` | `#948E7D` | Form control and filter pill borders (`>= 3:1`) |
 
 ### Contrast Adjustments
-- `--color-ink-muted` was darkened from `#7A7565` to **`#686354`** so muted text clears WCAG 2.1 AA (`>= 4.5:1`) on every surface:
+- `--color-ink-muted` was darkened from `#7A7565` to **`#686354`** so muted text and placeholders clear WCAG 2.1 AA (`>= 4.5:1`) on every surface:
   - `#686354` on `#FFFDF6`: **5.88:1**
   - `#686354` on `#FFFFFF`: **6.00:1**
   - `#686354` on `#FFF1B8`: **5.36:1**
+- `--color-control-border` (`#948E7D`) clears WCAG 2.1 non-text contrast (`>= 3:1`) for inputs, selects, textareas, and filter pills:
+  - `#948E7D` on `#FFFDF6`: **3.21:1**
+  - `#948E7D` on `#FFFFFF`: **3.27:1**
 - Primary ink `#1C1A14` on primary yellow `#FFD84D` is **12.28:1** (AAA).
-- Yellow is reserved for primary actions, live status indicators, and the single highlighted word in the hero heading.
+- Yellow is reserved for primary actions, live status indicators, selected filter pills (`#FFF1B8` tint + `#1C1A14` border), and the single marker-highlighted word (`::after` lower 45%, `-1deg`) per page.
 
 ### Focus Ring Contrast (WCAG Non-Text >= 3:1)
 Every interactive element (`<a>` links, `<button>` CTAs, `<input>` fields, `<select>` filters, filter/tag chips, clickable card links, and the mobile `Menu` button) inherits the global `:focus-visible` rule in `frontend/src/index.css`:
@@ -56,18 +60,21 @@ All fonts are **self-hosted** via `@fontsource` (`.woff2`/`.woff` emitted as rea
 - **Container**: `max-w-[1080px]`, centered with `px-5`, bottom padding `pb-28` to clear the floating hold pill.
 - **TopBar**: Single-row sticky header (`56px` height) with `1px` bottom hairline; turns translucent (`bg-surface/85 backdrop-blur-sm`) on scroll. Mobile (`< sm`) collapses links into a `Menu` button opening a focus-trapped sheet dialog (`Esc` to close, focus returned to trigger).
 - **Drop Feed**:
-  - `01 Live now`: Asymmetric grid (`grid-cols-1 md:grid-cols-12`, first featured card spans 2 columns on desktop; subsequent cards sit 1 column each).
-  - `02 Dropping soon`: Scheduled drops with live `tabular-nums` countdowns.
-  - `03 Acquired`: Quieter horizontal list rows with `Instrument Serif` italic `@handle` owner attribution.
+  - **Filters**: Two accessible pill groups (`Status` and `Category`) with `aria-pressed`, horizontally scrollable on mobile with no visible scrollbar, synced to URL query parameters.
+  - `01 Live now`: Deterministic order (`dropAt DESC, createdAt DESC, id DESC`). At `1024px+`, the first live item renders as a 2-column feature (~60% preview `<= 800px` wide, right side category/title/1-line description/tags/status/`View →` link); remaining live items sit in a 3-column grid.
+  - `02 Dropping soon`: Deterministic order (`dropAt ASC NULLS LAST, id ASC`). Shows the next 6 upcoming items by default with a `"See all upcoming"` toggle and live `tabular-nums` countdowns.
+  - `03 Acquired`: Deterministic order (`confirmedAt DESC, id DESC`). Quieter horizontal list rows with `Instrument Serif` (`1.08em`) italic `@handle` owner attribution.
+- **High-DPI Preview Tradeoff**: Server-processed previews are capped at `800px` wide to keep payload small and watermark tile spacing uniform. On `2x` Retina displays at `1024px+`, the featured card preview (~560–615px CSS width) scales `800px` up by ~1.4–1.5x rather than full `2x` (`1600px`); accepted as a deliberate bandwidth/watermark-consistency tradeoff.
 - **Quota Indicator**: Compact 3-dot meter showing active/confirmed slots out of 3.
 
 ## 4. Component Rules
 
-- **Cards**: `rounded-[20px]` frame, `1px solid var(--color-border)`, `#FFFFFF` surface, `4:3` preview image, gentle hover lift (`-translate-y-0.5` + `0 6px 20px rgba(28,26,20,0.06)`).
-- **Buttons**:
-  - Primary CTA: pill (`rounded-full`), `#FFD84D` fill, `#1C1A14` text, `font-medium`.
-  - Secondary: pill (`rounded-full`), `1px` hairline border, `#FFFFFF` fill.
-- **Forms**: Centered card on auth routes, `rounded-[12px]` inputs with `1px` hairline borders and high-contrast `:focus-visible` ring (`2px solid #1C1A14` + `4px` `#FFF1B8` halo).
+- **Cards**: Single `rounded-[20px]` frame per preview (`1px solid var(--color-border)`, `#FFFFFF` surface, `4:3` preview image, no box-in-box nesting) with metadata below and gentle hover lift (`-translate-y-0.5` + stronger border).
+- **Buttons & Visitor CTAs**:
+  - Primary CTA: pill (`rounded-full`), `#FFD84D` fill, `#1C1A14` text, `font-semibold`.
+  - Secondary: pill (`rounded-full`), `1px` border, `#FFFFFF` fill.
+  - Signed-out visitors on `AVAILABLE` detail pages see an active `"Sign in to claim"` primary pill (preserving `?redirect=`) and `"Create an account"` link rather than a disabled Hold button. Disabled states are reserved for `UPCOMING` (`Not yet live` / `Opens at <local time>`) and `ACQUIRED` (`Already acquired`).
+- **Forms & Auth Pages**: Two-column desktop layout on `/login` and `/register` (form left, quiet preview panel with `"Every component has exactly one owner."` right; mobile shows the form only). Inputs use `rounded-[12px]`, `1px solid #948E7D` (`--color-control-border`), `#686354` placeholders, and `:focus-visible` ring (`2px solid #1C1A14` + `4px` `#FFD84D` halo). Headings keep `OneOff account` together (`whitespace-nowrap`) to avoid orphan wraps at `390px`.
 - **Active Hold Banner**: Floating bottom-center pill (`rounded-full`) with live countdown, quick link to the held component, and `1px` hairline border.
 
 ## 5. Motion & Accessibility

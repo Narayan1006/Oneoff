@@ -200,7 +200,7 @@ export function AdminSchedulePage({ client = apiClient }: AdminSchedulePageProps
                       type="datetime-local"
                       value={currentVal}
                       onChange={(e) => setInputs((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-ink"
+                      className="rounded-md border border-control-border bg-surface px-2.5 py-1.5 text-xs text-ink"
                     />
                     <button
                       type="button"

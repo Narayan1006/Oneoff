@@ -177,7 +177,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1 w-full rounded-lg border border-control-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
           />
         </div>
 
@@ -191,7 +191,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1 w-full rounded-lg border border-control-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
           />
         </div>
 
@@ -204,7 +204,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
               id="up-category"
               value={category}
               onChange={(e) => setCategory(e.target.value as ComponentCategory)}
-              className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
+              className="mt-1 w-full rounded-lg border border-control-border bg-surface px-3 py-2 text-sm text-ink"
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -224,7 +224,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
               value={tagsRaw}
               onChange={(e) => setTagsRaw(e.target.value)}
               placeholder="tailwind, pricing, a11y"
-              className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
+              className="mt-1 w-full rounded-lg border border-control-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
             />
           </div>
         </div>
@@ -238,7 +238,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
             type="datetime-local"
             value={dropAtIst}
             onChange={(e) => setDropAtIst(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink"
+            className="mt-1 w-full rounded-lg border border-control-border bg-surface px-3 py-2 text-sm text-ink"
           />
         </div>
 

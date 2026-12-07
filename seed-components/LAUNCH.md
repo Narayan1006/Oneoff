@@ -1,9 +1,10 @@
 # OneOff Production Launch & Upload Plan
 
 ## How Feed Ordering Works
-`ComponentRepository.findPublicFiltered` orders `AVAILABLE` (`Live now`) components by **`createdAt DESC`** (most recently uploaded first).
-- Whichever `AVAILABLE` component is **uploaded last** becomes the first (large 2-column featured) card in `01 Live now`.
-- `ComponentRepository.findUnscheduledUpcoming` (used by `POST /api/admin/schedule/auto-assign`) assigns unscheduled `UPCOMING` components in **`createdAt ASC`** order, **2 per day at 20:00 IST** (`14:30:00Z`).
+`ComponentRepository` orders each section deterministically:
+- **`Live now` (`AVAILABLE`)**: effective `dropAt DESC`, then `createdAt DESC`, then `id DESC` (most recently dropped item leads as the 2-column featured card).
+- **`Dropping soon` (`UPCOMING`)**: `dropAt ASC NULLS LAST`, then `id ASC`.
+- **`Acquired` (`ACQUIRED`)**: `confirmedAt DESC`, then `id DESC`.
 
 > **Important**: Components uploaded to a local `e2e` or `dev` database live only in that local Postgres + storage volume and are **not** carried over to a deployed production server. Run these commands against your production `API_BASE_URL` when ready.
 
@@ -20,29 +21,57 @@ $env:ADMIN_PASSWORD="<your-production-admin-password>"
 
 ---
 
-## Day 0: Live Set (`05, 15, 13, 21, 08, 03`)
-Upload in reverse order so **`05-split-hero-proof`** has the newest `createdAt` and leads `01 Live now` as the featured 2-column card (or upload `15` last if you want `15-bento-feature-grid` to lead). Each `--schedule --schedule-count 1` call schedules that component to drop **2 minutes from now**:
+## Day 0: Live Set (`05, 15, 13, 21, 08, 03`) with Distinct Drop Times
+Upload all 6 Day 0 components (in any order), then assign distinct `dropAt` timestamps (each 10 seconds apart, at least 2 minutes in the future) so **`05-split-hero-proof`** has the most recent `dropAt` and leads `01 Live now` (or swap `05` and `15`'s timestamps to put `15-bento-feature-grid` first):
 
 ```powershell
-foreach ($slug in @(
-  "03-floating-pill-navbar",
-  "08-dark-grid-code-hero",
-  "21-command-palette",
-  "13-pricing-toggle-card",
-  "15-bento-feature-grid",
-  "05-split-hero-proof"
-)) {
-  docker run --rm -e API_BASE_URL -e ADMIN_EMAIL -e ADMIN_PASSWORD -v "${PWD}\seed-components:/work" -w /work/tools node:22.14.0-alpine node upload.mjs --only $slug --schedule --schedule-count 1
+$day0 = @(
+  @{ slug = "03-floating-pill-navbar"; offsetSec = 130 },
+  @{ slug = "08-dark-grid-code-hero"; offsetSec = 140 },
+  @{ slug = "21-command-palette"; offsetSec = 150 },
+  @{ slug = "13-pricing-toggle-card"; offsetSec = 160 },
+  @{ slug = "15-bento-feature-grid"; offsetSec = 170 },
+  @{ slug = "05-split-hero-proof"; offsetSec = 180 }
+)
+
+foreach ($entry in $day0) {
+  docker run --rm -e API_BASE_URL -e ADMIN_EMAIL -e ADMIN_PASSWORD -v "${PWD}\seed-components:/work" -w /work/tools node:22.14.0-alpine node upload.mjs --only $entry.slug
 }
+
+# Schedule each Day 0 component with its distinct dropAt timestamp
+docker run --rm -e API_BASE_URL -e ADMIN_EMAIL -e ADMIN_PASSWORD -v "${PWD}\seed-components:/work" -w /work/tools node:22.14.0-alpine sh -c "node -e '
+  (async () => {
+    const base = process.env.API_BASE_URL;
+    const login = await fetch(base + \"/api/auth/login\", {
+      method: \"POST\", headers: {\"Content-Type\":\"application/json\"},
+      body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD })
+    });
+    const { accessToken } = await login.json();
+    const sched = await (await fetch(base + \"/api/admin/schedule\", { headers: { Authorization: \"Bearer \" + accessToken } })).json();
+    const offsets = {
+      \"Floating pill navbar\": 130, \"Dark grid code hero\": 140, \"Command palette\": 150,
+      \"Pricing toggle card\": 160, \"Bento feature grid\": 170, \"Split hero proof\": 180
+    };
+    const now = Date.now();
+    for (const item of sched) {
+      if (!(item.title in offsets)) continue;
+      const dropAt = new Date(now + offsets[item.title] * 1000).toISOString();
+      const res = await fetch(base + \"/api/admin/components/\" + item.id + \"/schedule\", {
+        method: \"PUT\", headers: { Authorization: \"Bearer \" + accessToken, \"Content-Type\": \"application/json\" },
+        body: JSON.stringify({ dropAt })
+      });
+      console.log(item.title, \"->\", res.status, dropAt);
+    }
+  })();
+'"
 ```
 
 ---
 
 ## Day 1+: Auto-Assigned Queue (2 per day at 20:00 IST)
-Upload Day 1 (`10, 14`), Day 2 (`07, 24`), and the remaining 14 components in order without `--schedule` first (leaving them unscheduled `UPCOMING`), then run auto-assign once via `POST /api/admin/schedule/auto-assign` (or upload each batch with `--schedule --schedule-count 0` so `upload.mjs` invokes `auto-assign` automatically):
+Upload Day 1 (`10, 14`), Day 2 (`07, 24`), and the remaining 14 components in order, then call `POST /api/admin/schedule/auto-assign`:
 
 ```powershell
-# Day 1 (10, 14), Day 2 (07, 24), then remaining 14 components
 foreach ($slug in @(
   "10-newsletter-footer",
   "14-testimonial-pull-quote",
@@ -66,7 +95,6 @@ foreach ($slug in @(
   docker run --rm -e API_BASE_URL -e ADMIN_EMAIL -e ADMIN_PASSWORD -v "${PWD}\seed-components:/work" -w /work/tools node:22.14.0-alpine node upload.mjs --only $slug
 }
 
-# Assign all unscheduled UPCOMING components (2/day at 20:00 IST) in createdAt ASC order
 docker run --rm -e API_BASE_URL -e ADMIN_EMAIL -e ADMIN_PASSWORD -v "${PWD}\seed-components:/work" -w /work/tools node:22.14.0-alpine sh -c "node -e '
   (async () => {
     const login = await fetch(process.env.API_BASE_URL + \"/api/auth/login\", {
@@ -82,4 +110,4 @@ docker run --rm -e API_BASE_URL -e ADMIN_EMAIL -e ADMIN_PASSWORD -v "${PWD}\seed
 '"
 ```
 
-All commands omit `--allow-duplicate-titles`, so re-running is safe and idempotent (existing titles are skipped).
+All `upload.mjs` commands omit `--allow-duplicate-titles`, so re-running is safe and idempotent (existing titles are skipped).

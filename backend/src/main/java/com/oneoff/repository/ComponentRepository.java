@@ -25,13 +25,59 @@ public interface ComponentRepository extends JpaRepository<Component, UUID> {
     @Query("""
         SELECT c FROM Component c
         WHERE (:category IS NULL OR c.category = :category)
-          AND (
-            :status IS NULL
-            OR (:status = com.oneoff.domain.ComponentStatus.UPCOMING AND c.status = com.oneoff.domain.ComponentStatus.UPCOMING AND (c.dropAt IS NULL OR c.dropAt > :now))
-            OR (:status = com.oneoff.domain.ComponentStatus.AVAILABLE AND (c.status = com.oneoff.domain.ComponentStatus.AVAILABLE OR (c.status = com.oneoff.domain.ComponentStatus.UPCOMING AND c.dropAt IS NOT NULL AND c.dropAt <= :now)))
-            OR (:status NOT IN (com.oneoff.domain.ComponentStatus.UPCOMING, com.oneoff.domain.ComponentStatus.AVAILABLE) AND c.status = :status)
-          )
-        ORDER BY c.createdAt DESC
+          AND (c.status = com.oneoff.domain.ComponentStatus.AVAILABLE
+               OR (c.status = com.oneoff.domain.ComponentStatus.UPCOMING AND c.dropAt IS NOT NULL AND c.dropAt <= :now))
+        ORDER BY COALESCE(c.dropAt, c.createdAt) DESC, c.createdAt DESC, c.id DESC
+        """)
+    Page<Component> findAvailableOrdered(
+        @Param("category") ComponentCategory category,
+        @Param("now") Instant now,
+        Pageable pageable
+    );
+
+    @Query("""
+        SELECT c FROM Component c
+        WHERE (:category IS NULL OR c.category = :category)
+          AND c.status = com.oneoff.domain.ComponentStatus.UPCOMING
+          AND (c.dropAt IS NULL OR c.dropAt > :now)
+        ORDER BY c.dropAt ASC NULLS LAST, c.id ASC
+        """)
+    Page<Component> findUpcomingOrdered(
+        @Param("category") ComponentCategory category,
+        @Param("now") Instant now,
+        Pageable pageable
+    );
+
+    @Query("""
+        SELECT c FROM Component c
+        WHERE (:category IS NULL OR c.category = :category)
+          AND c.status = com.oneoff.domain.ComponentStatus.ACQUIRED
+        ORDER BY COALESCE(
+          (SELECT MAX(cl.confirmedAt) FROM Claim cl WHERE cl.componentId = c.id AND cl.state = com.oneoff.domain.ClaimState.CONFIRMED),
+          c.dropAt,
+          c.createdAt
+        ) DESC, c.id DESC
+        """)
+    Page<Component> findAcquiredOrdered(
+        @Param("category") ComponentCategory category,
+        Pageable pageable
+    );
+
+    @Query("""
+        SELECT c FROM Component c
+        WHERE (:category IS NULL OR c.category = :category)
+          AND (:status IS NULL OR c.status = :status)
+        ORDER BY
+          CASE
+            WHEN (c.status = com.oneoff.domain.ComponentStatus.AVAILABLE
+                  OR (c.status = com.oneoff.domain.ComponentStatus.UPCOMING AND c.dropAt IS NOT NULL AND c.dropAt <= :now)) THEN 0
+            WHEN (c.status = com.oneoff.domain.ComponentStatus.UPCOMING AND (c.dropAt IS NULL OR c.dropAt > :now)) THEN 1
+            WHEN c.status = com.oneoff.domain.ComponentStatus.HELD THEN 2
+            ELSE 3
+          END ASC,
+          COALESCE(c.dropAt, c.createdAt) DESC,
+          c.createdAt DESC,
+          c.id DESC
         """)
     Page<Component> findPublicFiltered(
         @Param("status") ComponentStatus status,

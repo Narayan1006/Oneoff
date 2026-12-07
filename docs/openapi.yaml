@@ -91,7 +91,7 @@ paths:
         '403': { description: Forbidden }
   /api/components:
     get:
-      summary: List public component metadata and preview URLs (supports status & category filters, max size 50)
+      summary: List public component metadata and preview URLs (supports status & category filters, max size 50). Ordered deterministically per status — AVAILABLE by effective dropAt DESC, createdAt DESC, id DESC; UPCOMING by dropAt ASC NULLS LAST, id ASC; ACQUIRED by confirmedAt DESC, id DESC.
       responses:
         '200': { description: Paginated public components }
   /api/components/{id}:

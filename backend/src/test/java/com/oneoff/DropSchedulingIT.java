@@ -7,15 +7,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.oneoff.domain.Claim;
 import com.oneoff.domain.Component;
 import com.oneoff.domain.ComponentCategory;
 import com.oneoff.domain.ComponentStatus;
+import com.oneoff.repository.ClaimRepository;
 import com.oneoff.repository.ComponentRepository;
 import com.oneoff.service.DropScheduler;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +63,7 @@ class DropSchedulingIT extends AbstractIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private ComponentRepository componentRepository;
+    @Autowired private ClaimRepository claimRepository;
     @Autowired private DropScheduler dropScheduler;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbcTemplate;
@@ -276,5 +283,114 @@ class DropSchedulingIT extends AbstractIntegrationTest {
             .andExpect(status().isOk())
             .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString()).get("accessToken").asText();
+    }
+
+    @Test
+    void feedOrdersLiveByEffectiveDropTimeDescUpcomingByDropAtAscAndAcquiredByConfirmedAtDesc() throws Exception {
+        Instant t0 = Instant.parse("2026-12-06T10:00:00Z");
+        clock.setInstant(t0);
+
+        // Live now: dropAt=t0-1h vs dropAt=t0-10m (more recent dropAt must come first even if created earlier)
+        Component olderDrop = saveWithTimes("Older Live Drop", ComponentStatus.AVAILABLE, t0.minusSeconds(3600), t0.minusSeconds(100));
+        Component newerDrop = saveWithTimes("Newer Live Drop", ComponentStatus.AVAILABLE, t0.minusSeconds(600), t0.minusSeconds(500));
+
+        MvcResult liveRes = mockMvc.perform(get("/api/components?status=AVAILABLE&size=10"))
+            .andExpect(status().isOk())
+            .andReturn();
+        var liveIds = extractIds(liveRes);
+        assertThat(liveIds).containsExactly(newerDrop.getId(), olderDrop.getId());
+
+        // Dropping soon: dropAt ASC
+        Component laterUpcoming = saveWithTimes("Later Upcoming", ComponentStatus.UPCOMING, t0.plusSeconds(7200), t0);
+        Component soonerUpcoming = saveWithTimes("Sooner Upcoming", ComponentStatus.UPCOMING, t0.plusSeconds(1800), t0);
+        MvcResult upRes = mockMvc.perform(get("/api/components?status=UPCOMING&size=10"))
+            .andExpect(status().isOk())
+            .andReturn();
+        assertThat(extractIds(upRes)).containsExactly(soonerUpcoming.getId(), laterUpcoming.getId());
+
+        // Acquired: confirmedAt DESC (create two claims with different confirmed_at)
+        Component firstAcq = saveWithTimes("First Acquired", ComponentStatus.ACQUIRED, t0.minusSeconds(5000), t0.minusSeconds(5000));
+        Component secondAcq = saveWithTimes("Second Acquired", ComponentStatus.ACQUIRED, t0.minusSeconds(6000), t0.minusSeconds(6000));
+        UUID userId = jdbcTemplate.queryForObject("SELECT id FROM users LIMIT 1", UUID.class);
+        Claim c1 = new Claim(UUID.randomUUID(), firstAcq.getId(), userId, t0, t0.minusSeconds(1500));
+        c1.markConfirmed(t0.minusSeconds(1200));
+        claimRepository.save(c1);
+        Claim c2 = new Claim(UUID.randomUUID(), secondAcq.getId(), userId, t0, t0.minusSeconds(100));
+        c2.markConfirmed(t0.minusSeconds(60));
+        claimRepository.save(c2);
+        MvcResult acqRes = mockMvc.perform(get("/api/components?status=ACQUIRED&size=10"))
+            .andExpect(status().isOk())
+            .andReturn();
+        assertThat(extractIds(acqRes)).containsExactly(secondAcq.getId(), firstAcq.getId());
+    }
+
+    @Test
+    void feedBreaksDropAtTiesDeterministicallyByCreatedAtDescThenIdDesc() throws Exception {
+        Instant t0 = Instant.parse("2026-12-06T10:00:00Z");
+        clock.setInstant(t0);
+        Instant sharedDrop = t0.minusSeconds(600);
+
+        Component createdFirst = saveWithTimes("Tie First", ComponentStatus.AVAILABLE, sharedDrop, t0.minusSeconds(300));
+        Component createdSecond = saveWithTimes("Tie Second", ComponentStatus.AVAILABLE, sharedDrop, t0.minusSeconds(100));
+
+        MvcResult res = mockMvc.perform(get("/api/components?status=AVAILABLE&size=10"))
+            .andExpect(status().isOk())
+            .andReturn();
+        assertThat(extractIds(res)).containsExactly(createdSecond.getId(), createdFirst.getId());
+    }
+
+    @Test
+    void feedPaginationAcrossPageBoundariesNeverDuplicatesOrSkips() throws Exception {
+        Instant t0 = Instant.parse("2026-12-06T10:00:00Z");
+        clock.setInstant(t0);
+        Instant sameDrop = t0.minusSeconds(300);
+
+        Set<UUID> expected = new HashSet<>();
+        for (int i = 0; i < 5; i++) {
+            expected.add(saveWithTimes("Paged " + i, ComponentStatus.AVAILABLE, sameDrop, t0.minusSeconds(60)).getId());
+        }
+
+        List<UUID> seen = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            MvcResult res = mockMvc.perform(get("/api/components?status=AVAILABLE&page=" + page + "&size=2"))
+                .andExpect(status().isOk())
+                .andReturn();
+            seen.addAll(extractIds(res));
+        }
+        assertThat(seen).hasSize(5);
+        assertThat(new HashSet<>(seen)).isEqualTo(expected);
+    }
+
+    @Test
+    void componentBecomingLiveAtDropAtMovesToTopOfLiveNow() throws Exception {
+        Instant t0 = Instant.parse("2026-12-06T10:00:00Z");
+        clock.setInstant(t0);
+
+        Component alreadyLive = saveWithTimes("Already Live", ComponentStatus.AVAILABLE, t0.minusSeconds(1800), t0.minusSeconds(2000));
+        Instant futureDrop = t0.plusSeconds(300);
+        Component soonLive = saveWithTimes("Just Dropped", ComponentStatus.UPCOMING, futureDrop, t0.minusSeconds(3000));
+
+        clock.setInstant(futureDrop);
+        MvcResult res = mockMvc.perform(get("/api/components?status=AVAILABLE&size=10"))
+            .andExpect(status().isOk())
+            .andReturn();
+        assertThat(extractIds(res)).containsExactly(soonLive.getId(), alreadyLive.getId());
+    }
+
+    private Component saveWithTimes(String title, ComponentStatus status, Instant dropAt, Instant createdAt) {
+        return componentRepository.save(new Component(
+            UUID.randomUUID(), title, "Ordering test", new String[]{"test"},
+            ComponentCategory.card, status, dropAt,
+            "p.jpg", "o.png", "z.zip", "sha", null, createdAt
+        ));
+    }
+
+    private List<UUID> extractIds(MvcResult res) throws Exception {
+        var content = objectMapper.readTree(res.getResponse().getContentAsString()).get("content");
+        List<UUID> ids = new ArrayList<>();
+        for (var node : content) {
+            ids.add(UUID.fromString(node.get("id").asText()));
+        }
+        return ids;
     }
 }

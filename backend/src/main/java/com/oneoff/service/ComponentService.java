@@ -140,7 +140,17 @@ public class ComponentService {
 
     @Transactional(readOnly = true)
     public Page<Component> listComponents(ComponentStatus status, ComponentCategory category, Pageable pageable) {
-        return componentRepository.findPublicFiltered(status, category, clock.instant(), pageable);
+        Instant now = clock.instant();
+        if (status == ComponentStatus.AVAILABLE) {
+            return componentRepository.findAvailableOrdered(category, now, pageable);
+        }
+        if (status == ComponentStatus.UPCOMING) {
+            return componentRepository.findUpcomingOrdered(category, now, pageable);
+        }
+        if (status == ComponentStatus.ACQUIRED) {
+            return componentRepository.findAcquiredOrdered(category, pageable);
+        }
+        return componentRepository.findPublicFiltered(status, category, now, pageable);
     }
 
     @Transactional(readOnly = true)

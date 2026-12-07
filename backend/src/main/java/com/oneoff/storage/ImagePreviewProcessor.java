@@ -55,7 +55,7 @@ public class ImagePreviewProcessor {
         float watermarkOpacity
     ) {
         this(maxFileBytes, maxInputWidth, maxInputHeight, maxInputPixels, previewMaxWidth, jpegQuality,
-            watermarkText, watermarkOpacity, 0.30f, -30.0, 2, 60, 3);
+            watermarkText, watermarkOpacity, 0.21f, -30.0, 2, 60, 3);
     }
 
     @Autowired
@@ -67,8 +67,8 @@ public class ImagePreviewProcessor {
         @Value("${oneoff.upload.image.preview-max-width:800}") int previewMaxWidth,
         @Value("${oneoff.upload.image.jpeg-quality:0.75}") float jpegQuality,
         @Value("${oneoff.watermark.text:ONEOFF PREVIEW}") String watermarkText,
-        @Value("${oneoff.watermark.opacity:0.35}") float watermarkOpacity,
-        @Value("${oneoff.watermark.dark-opacity:0.30}") float watermarkDarkOpacity,
+        @Value("${oneoff.watermark.opacity:0.24}") float watermarkOpacity,
+        @Value("${oneoff.watermark.dark-opacity:0.21}") float watermarkDarkOpacity,
         @Value("${oneoff.watermark.angle-degrees:-30}") double watermarkAngleDegrees,
         @Value("${oneoff.watermark.offset-px:2}") int watermarkOffsetPx,
         @Value("${oneoff.watermark.step-x-gap:60}") int watermarkStepXGap,

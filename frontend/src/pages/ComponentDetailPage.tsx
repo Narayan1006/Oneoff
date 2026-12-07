@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { apiClient, type ApiClient } from '../api/client';
 import { mapApiError, type MappedErrorInfo } from '../api/errors';
 import { useAuth } from '../auth/authContext';
@@ -34,6 +34,7 @@ function QuotaDots({ used, limit }: { used: number; limit: number }) {
 
 export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageProps) {
   const { id = '' } = useParams<{ id: string }>();
+  const location = useLocation();
   const { user, quota, refreshQuota } = useAuth();
 
   const { data: item, isLoading, error, retry } = useAbortableQuery(
@@ -183,17 +184,18 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
           </p>
         </div>
 
-        <div className="space-y-6 md:col-span-5">
-          <div>
+        <div className="flex flex-col gap-6 md:col-span-5">
+          <div className="order-1">
             <span className="rounded-full border border-border bg-surface-elevated px-3 py-0.5 font-mono text-xs text-ink-muted">
               {item.category}
             </span>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">{item.title}</h1>
-            <p className="mt-3 text-base leading-relaxed text-ink-muted">{item.description}</p>
           </div>
 
+          <p className="order-3 text-base leading-relaxed text-ink-muted md:order-2">{item.description}</p>
+
           {item.tags.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Component tags">
+            <ul className="order-4 flex flex-wrap gap-1.5 md:order-3" aria-label="Component tags">
               {item.tags.map((tag) => (
                 <li
                   key={tag}
@@ -205,17 +207,22 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
             </ul>
           )}
 
-          <div className="space-y-4 rounded-[20px] border border-border bg-surface-elevated p-6">
+          <div className="order-2 space-y-4 rounded-[20px] border border-border bg-surface-elevated p-6 md:order-4">
             <div className="text-sm font-medium text-ink">
               {item.status === 'ACQUIRED' && (
-                <span>
-                  Acquired by <span className="font-serif text-lg italic">@{item.acquiredBy ?? 'owner'}</span>
-                </span>
+                <div className="space-y-1">
+                  <p>
+                    Acquired by <span className="font-serif text-[1.08em] italic">@{item.acquiredBy ?? 'owner'}</span>
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    This component already has its single verified owner.
+                  </p>
+                </div>
               )}
               {item.status === 'AVAILABLE' && (
                 <span className="inline-flex items-center gap-2 text-ink">
                   <span className="h-2 w-2 rounded-full bg-accent-detail" aria-hidden="true" />
-                  Live now — Available
+                  Live now
                 </span>
               )}
               {item.status === 'UPCOMING' && (
@@ -227,11 +234,11 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
                     className="font-mono text-2xl font-medium tabular-nums text-ink"
                   />
                   <p className="font-mono text-xs tabular-nums text-ink-muted">
-                    Local drop time: {formatLocalDateTime(item.dropAt)}
+                    Opens at {formatLocalDateTime(item.dropAt)}
                   </p>
                 </div>
               )}
-              {item.status === 'HELD' && <span className="text-ink-muted">Currently held</span>}
+              {item.status === 'HELD' && <span className="text-ink-muted">Currently held by another member</span>}
             </div>
 
             {user && quota && (
@@ -243,25 +250,51 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
               </div>
             )}
 
-            <button
-              type="button"
-              disabled={!canHold}
-              onClick={() => void handleHold()}
-              className="w-full rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {holdPending
-                ? 'Placing hold…'
-                : cooldownSeconds > 0
-                  ? `Retry in ${cooldownSeconds}s`
-                  : 'Hold component'}
-            </button>
-
-            {!user && (
-              <p className="text-center text-xs text-ink-muted">
-                <Link to="/login" className="font-medium text-ink underline underline-offset-4">
-                  Log in to claim
+            {!user && item.status === 'AVAILABLE' ? (
+              <div className="space-y-3">
+                <Link
+                  to={`/login?redirect=${encodeURIComponent(location.pathname)}`}
+                  state={{ from: location }}
+                  className="block w-full rounded-full bg-accent px-5 py-3 text-center text-sm font-semibold text-accent-ink transition hover:bg-accent-hover"
+                >
+                  Sign in to claim
                 </Link>
-              </p>
+                <p className="text-center text-xs text-ink-muted">
+                  New here?{' '}
+                  <Link
+                    to={`/register?redirect=${encodeURIComponent(location.pathname)}`}
+                    state={{ from: location }}
+                    className="font-medium text-ink underline underline-offset-4"
+                  >
+                    Create an account
+                  </Link>
+                </p>
+              </div>
+            ) : user && item.status === 'AVAILABLE' ? (
+              <button
+                type="button"
+                disabled={!canHold}
+                onClick={() => void handleHold()}
+                className="w-full rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {holdPending
+                  ? 'Placing hold…'
+                  : cooldownSeconds > 0
+                    ? `Retry in ${cooldownSeconds}s`
+                    : 'Hold component'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="w-full cursor-not-allowed rounded-full border border-border bg-surface-muted px-5 py-3 text-sm font-medium text-ink-muted opacity-75"
+              >
+                {item.status === 'UPCOMING'
+                  ? 'Not yet live'
+                  : item.status === 'ACQUIRED'
+                    ? 'Already acquired'
+                    : 'Unavailable'}
+              </button>
             )}
 
             {(holdSuccess || holdError) && (

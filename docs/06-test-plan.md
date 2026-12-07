@@ -22,7 +22,7 @@
 | **FR-8** | Unit | `ImagePreviewProcessorTest` (`rejectsFakeImageWithPngExtension`, `rejectsOversizedPixelDimensionsBeforeFullDecode`) | JUnit 5 / CI |
 | **FR-9** | Unit / Integration | `ImagePreviewProcessorTest.resizesToMax800DiffersFromOriginalAndBurnsWatermarkPixels`, `ImagePreviewProcessorTest.twoPassWatermarkMeetsMinimumContrastOnLightDarkMidGreyAndSaturatedBackgrounds` (`>= 1.50:1` across white, `#FFFDF6`, mid-grey, black, cobalt) & `ComponentUploadAndPreviewIT` | JUnit 5 + Testcontainers |
 | **FR-10** | *(Retired — GIF out of scope for v1)* | N/A | N/A |
-| **FR-11** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (idempotent bulk flip, leaves `ACQUIRED`/`AVAILABLE` untouched) | Testcontainers / CI |
+| **FR-11** | Integration | `DropSchedulingIT` (lazy evaluation, idempotent bulk flip, leaves `ACQUIRED`/`AVAILABLE` untouched, deterministic section ordering & pagination stability across `AVAILABLE`/`UPCOMING`/`ACQUIRED`, and `drop_at` promotion to top of `Live now`) | Testcontainers / CI |
 | **FR-12** | Integration | `DropSchedulingIT.lazyEvaluationCountdownFiltersAndSchedulerIdempotency` (fixed `Clock` at `dropAt` without job) | Testcontainers / CI |
 | **FR-13** | Integration | `DropSchedulingIT.adminScheduleValidationAuthorizationAndAutoAssign` (2/day at 20:00 IST auto-assign; demo seed in M11) | Testcontainers / CI |
 | **FR-14** | Integration | `ClaimConcurrencyIT.holdUpcomingAndAcquiredRejected` & `expiryLazyAndScheduledJobAreIdempotent` | Testcontainers / CI |

@@ -24,7 +24,7 @@ class ImagePreviewProcessorTest {
         800,
         0.75f,
         "ONEOFF TEST",
-        0.45f
+        0.24f
     );
 
     @Test

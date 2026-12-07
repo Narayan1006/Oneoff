@@ -238,7 +238,7 @@ function QuietScene({ scene }) {
     return (
       <div className="bg-white px-10 py-12 text-slate-900">
         <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-          <h2 className="text-xl font-semibold">Relaymark Network Summary</h2>
+          <h2 className="text-xl font-semibold">Portway Network Summary</h2>
           <span className="font-mono text-xs text-emerald-700">99.98% 30d SLA</span>
         </div>
         <div className="mt-5 grid grid-cols-3 gap-4 text-sm">
