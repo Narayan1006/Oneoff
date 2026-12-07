@@ -65,9 +65,12 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
   }
 
   return (
-    <div className="space-y-8 pt-12">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">My Components</h1>
+    <div className="space-y-8 pt-10">
+      <div className="border-b border-ink pb-6">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+          Owned collection
+        </p>
+        <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-ink">My Components</h1>
         <p className="mt-1.5 text-sm text-ink-muted">
           Personalized licensed source archives for components you own.
         </p>
@@ -105,20 +108,20 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
       )}
 
       {!isLoading && !error && items && items.length === 0 && (
-        <div className="rounded-[20px] border border-border bg-surface-elevated p-10 text-center text-sm text-ink-muted">
+        <div className="rounded-xl border border-ink bg-surface-elevated p-10 text-center text-sm text-ink-muted">
           You do not own any components yet.{' '}
-          <Link to="/" className="font-medium text-ink underline">
+          <Link to="/" className="font-medium text-accent-detail underline underline-offset-4">
             Browse drops
           </Link>
         </div>
       )}
 
       {!isLoading && !error && items && items.length > 0 && (
-        <ul className="divide-y divide-border border-t border-border">
+        <ul className="divide-y divide-border rounded-xl border border-ink bg-surface-elevated">
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div>
                 <Link

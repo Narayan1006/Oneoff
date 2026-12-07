@@ -13,28 +13,30 @@ interface ComponentCardProps {
 function StatusChip({ item }: { item: ComponentSummary }) {
   if (item.status === 'AVAILABLE') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink">
-        <span className="h-2 w-2 rounded-full bg-accent-detail" aria-hidden="true" />
+      <span className="inline-flex min-h-7 items-center gap-2 rounded-full bg-success-bg px-3 text-xs font-semibold text-ink">
+        <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
         Live now
       </span>
     );
   }
   if (item.status === 'UPCOMING') {
     return (
-      <span className="inline-flex items-center text-xs font-medium text-ink-muted">
+      <span className="inline-flex min-h-7 items-center gap-2 rounded-full bg-warning-bg px-3 text-xs font-semibold text-ink">
+        <span className="h-2 w-2 rounded-full bg-warning" aria-hidden="true" />
         Dropping soon
       </span>
     );
   }
   if (item.status === 'HELD') {
     return (
-      <span className="inline-flex items-center text-xs font-medium text-ink-muted">
+      <span className="inline-flex min-h-7 items-center gap-2 rounded-full bg-warning-bg px-3 text-xs font-semibold text-ink">
+        <span className="h-2 w-2 rounded-full bg-warning" aria-hidden="true" />
         Held
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center text-xs font-medium text-ink">
+    <span className="inline-flex min-h-7 items-center rounded-full bg-[#EEECE4] px-3 text-xs font-medium text-ink">
       Acquired by <span className="ml-1 font-serif text-[1.08em] italic">@{item.acquiredBy ?? 'owner'}</span>
     </span>
   );
@@ -76,9 +78,9 @@ export function ComponentCard({
 
   if (featured) {
     return (
-      <article className="animate-fade-up group grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
-        <Link to={`/components/${item.id}`} className="block lg:col-span-7">
-          <div className="aspect-[4/3] w-full max-w-[630px] overflow-hidden rounded-[20px] border border-border bg-surface-elevated transition-[transform,border-color] duration-200 motion-reduce:transition-none group-hover:-translate-y-0.5 group-hover:border-ink/25">
+      <article className="animate-fade-up group grid grid-cols-1 lg:grid-cols-12">
+        <Link to={`/components/${item.id}`} className="block lg:col-span-8">
+          <div className="aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated transition-[transform,box-shadow] duration-200 motion-reduce:transition-none group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-soft)]">
             <img
               src={previewBaseResolver(item.previewUrl)}
               alt={`${item.title} watermarked preview`}
@@ -87,44 +89,47 @@ export function ComponentCard({
           </div>
         </Link>
 
-        <div className="flex flex-col gap-4 lg:col-span-5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-xs text-ink-muted">
-              {item.category}
-            </span>
-            <StatusChip item={item} />
-          </div>
+        <div className="flex flex-col justify-between border-x border-b border-ink bg-surface-elevated p-6 lg:col-span-4 lg:border-l-0 lg:border-t">
+          <div>
+            <div className="mb-8 flex items-center justify-between gap-3">
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                {item.category}
+              </span>
+              <StatusChip item={item} />
+            </div>
 
-          <Link
-            to={`/components/${item.id}`}
-            className="text-2xl font-semibold tracking-tight text-ink hover:underline sm:text-3xl"
-          >
-            {item.title}
-          </Link>
-
-          <p className="line-clamp-2 text-sm leading-relaxed text-ink-muted">
-            {item.description}
-          </p>
-
-          {item.tags.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5" aria-label="Component tags">
-              {item.tags.slice(0, 4).map((tag) => (
-                <li
-                  key={tag}
-                  className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-xs text-ink-muted"
-                >
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="pt-1">
             <Link
               to={`/components/${item.id}`}
-              className="inline-flex items-center rounded-full bg-accent px-5 py-2 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
+              className="block text-3xl font-semibold leading-[1.05] tracking-[-0.04em] text-ink hover:underline sm:text-4xl"
             >
-              View →
+              {item.title}
+            </Link>
+
+            <p className="mt-4 line-clamp-3 text-sm leading-6 text-ink-muted">
+              {item.description}
+            </p>
+          </div>
+
+          <div className="mt-8">
+            {item.tags.length > 0 && (
+              <ul className="flex flex-wrap gap-2" aria-label="Component tags">
+                {item.tags.slice(0, 4).map((tag) => (
+                  <li
+                    key={tag}
+                    className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted"
+                  >
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <Link
+              to={`/components/${item.id}`}
+              className="mt-6 flex min-h-11 w-full items-center justify-between border-t border-ink pt-4 text-sm font-semibold text-ink hover:text-accent-detail"
+            >
+              <span>Open edition</span>
+              <span className="text-base" aria-hidden="true">↗</span>
             </Link>
           </div>
         </div>

@@ -129,17 +129,20 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
   const nextSlotText = quota?.nextSlotOpensAt ? formatLocalDateTime(quota.nextSlotOpensAt) : null;
 
   return (
-    <div className="space-y-8 pt-12">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-8 pt-10">
+      <div className="border-b border-ink pb-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">My Claims</h1>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+            Personal archive
+          </p>
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-ink">My Claims</h1>
           <p className="mt-1.5 text-sm text-ink-muted">Track active holds and your 7-day claim history.</p>
         </div>
 
         {quota && (
           <section
             aria-label="Weekly quota meter"
-            className="rounded-[16px] border border-border bg-surface-elevated px-5 py-3.5 text-sm"
+            className="rounded-xl border border-ink bg-yellow-tint px-5 py-3.5 text-sm"
           >
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5" aria-hidden="true">
@@ -147,7 +150,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                   <span
                     key={idx}
                     className={`h-2.5 w-2.5 rounded-full border ${
-                      idx < quota.used ? 'border-accent-detail bg-accent' : 'border-border bg-surface'
+                      idx < quota.used ? 'border-accent-detail bg-accent' : 'border-ink bg-surface-elevated'
                     }`}
                   />
                 ))}
@@ -197,20 +200,20 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
       )}
 
       {!isLoading && !error && claims && claims.length === 0 && (
-        <div className="rounded-[20px] border border-border bg-surface-elevated p-10 text-center text-sm text-ink-muted">
+        <div className="rounded-xl border border-ink bg-surface-elevated p-10 text-center text-sm text-ink-muted">
           You have not placed any claims yet.{' '}
-          <Link to="/" className="font-medium text-ink underline">
+          <Link to="/" className="font-medium text-accent-detail underline underline-offset-4">
             Browse drops
           </Link>
         </div>
       )}
 
       {!isLoading && !error && claims && claims.length > 0 && (
-        <ul className="divide-y divide-border border-t border-border">
+        <ul className="divide-y divide-border rounded-xl border border-ink bg-surface-elevated">
           {claims.map((claim) => (
             <li
               key={claim.id}
-              className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -259,7 +262,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                       type="button"
                       disabled={pendingId !== null}
                       onClick={() => setConfirmCancelId(claim.id)}
-                      className="rounded-full border border-border px-3.5 py-1.5 text-xs font-medium text-ink"
+                      className="rounded-full border border-control-border bg-surface-elevated px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-yellow-tint"
                     >
                       Cancel
                     </button>

@@ -163,51 +163,76 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
   const canHold = Boolean(user) && item.status === 'AVAILABLE' && !holdPending && cooldownSeconds === 0;
 
   return (
-    <article className="space-y-8 pt-10">
-      <div>
-        <Link to="/" className="text-sm font-medium text-ink-muted hover:text-ink">
+    <article className="space-y-8 pt-8 sm:pt-12">
+      <div className="flex items-center justify-between border-b border-ink pb-4">
+        <Link to="/" className="text-sm font-semibold text-ink hover:text-accent-detail">
           ← Back to drops
         </Link>
+        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+          {item.category}
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
-        <div className="md:col-span-7">
-          <div className="aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated">
-            <img
-              src={client.getPreviewUrl(item.previewUrl)}
-              alt={`${item.title} watermarked preview`}
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <p className="mt-3 text-xs text-ink-muted">
-            Watermarked public preview. Source archive is delivered only to the single verified owner.
+      <header className="grid gap-8 py-2 md:grid-cols-[1.5fr_0.5fr] md:items-end">
+        <div>
+          <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+            {item.category} component / React + Tailwind
           </p>
+          <h1 className="max-w-4xl text-4xl font-semibold leading-[0.95] tracking-[-0.055em] text-ink sm:text-6xl">
+            {item.title}
+          </h1>
         </div>
-
-        <div className="flex flex-col gap-6 md:col-span-5">
-          <div className="order-1">
-            <span className="rounded-full border border-border bg-surface-elevated px-3 py-0.5 font-mono text-xs text-ink-muted">
-              {item.category}
-            </span>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">{item.title}</h1>
-          </div>
-
-          <p className="order-3 text-base leading-relaxed text-ink-muted md:order-2">{item.description}</p>
-
+        <div className="border-l border-ink pl-5">
+          <p className="text-sm leading-6 text-ink-muted">{item.description}</p>
           {item.tags.length > 0 && (
-            <ul className="order-4 flex flex-wrap gap-1.5 md:order-3" aria-label="Component tags">
+            <ul className="mt-4 flex flex-wrap gap-2" aria-label="Component tags">
               {item.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full bg-surface-muted px-3 py-0.5 font-mono text-xs text-ink-muted"
+                  className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted"
                 >
                   {tag}
                 </li>
               ))}
             </ul>
           )}
+        </div>
+      </header>
 
-          <div className="order-2 space-y-4 rounded-[20px] border border-border bg-surface-elevated p-6 md:order-4">
+      <div className="grid items-start gap-8 lg:grid-cols-12">
+        <div className="relative lg:col-span-8">
+          <span className="absolute -left-3 -top-3 hidden h-20 w-20 bg-accent lg:block" aria-hidden="true" />
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated">
+            <img
+              src={client.getPreviewUrl(item.previewUrl)}
+              alt={`${item.title} watermarked preview`}
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div className="mt-0 grid border-x border-b border-ink bg-surface-elevated sm:grid-cols-3">
+            <div className="border-b border-border p-4 sm:border-b-0 sm:border-r">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Category</span>
+              <p className="mt-1 text-sm font-semibold text-ink">{item.category}</p>
+            </div>
+            <div className="border-b border-border p-4 sm:border-b-0 sm:border-r">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Preview</span>
+              <p className="mt-1 text-sm font-semibold text-ink">Watermarked 4:3</p>
+            </div>
+            <div className="p-4">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">License</span>
+              <p className="mt-1 text-sm font-semibold text-ink">Single owner</p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-ink-muted">
+            Watermarked public preview. Source archive is delivered only to the single verified owner.
+          </p>
+        </div>
+
+        <aside className="order-first lg:order-none lg:col-span-4">
+          <div className="mb-4 flex items-center justify-between border-b border-ink pb-3">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">Current state</span>
+          </div>
+          <div className="space-y-4 rounded-[20px] border border-border bg-surface-elevated p-6">
             <div className="text-sm font-medium text-ink">
               {item.status === 'ACQUIRED' && (
                 <div className="space-y-1">
@@ -321,7 +346,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
               </div>
             )}
           </div>
-        </div>
+        </aside>
       </div>
     </article>
   );

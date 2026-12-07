@@ -88,20 +88,23 @@ export function AdminSchedulePage({ client = apiClient }: AdminSchedulePageProps
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pt-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-4xl space-y-6 pt-10">
+      <div className="flex flex-col gap-4 border-b border-ink pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Drop Schedule</h1>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+            Curator tools
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Drop Schedule</h1>
           <p className="mt-1 text-sm text-ink-muted">
             Inputs use IST (Asia/Kolkata, UTC+05:30) and are converted to UTC for the API.
           </p>
         </div>
-        <Link to="/admin" className="text-sm text-ink-muted hover:text-ink">
+        <Link to="/admin" className="text-sm font-medium text-ink-muted hover:text-ink">
           ← Admin console
         </Link>
       </div>
 
-      <section className="rounded-xl border border-border bg-surface-elevated p-4">
+      <section className="rounded-xl border border-ink bg-yellow-tint p-4">
         {!confirmAutoAssign ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink">

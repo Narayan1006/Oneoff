@@ -1,54 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { apiClient, ApiError } from '../api/client';
-import type { ComponentSummary } from '../api/types';
+import { ApiError } from '../api/client';
 import { useAuth } from '../auth/authContext';
-
-function AuthPreviewPanel() {
-  const [sample, setSample] = useState<ComponentSummary | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    apiClient
-      .listComponents({ status: 'AVAILABLE', size: 1, signal: controller.signal })
-      .then((res) => {
-        if (res.content.length > 0) setSample(res.content[0]);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-
-  return (
-    <aside className="hidden md:col-span-6 md:block" aria-label="Featured drop preview">
-      <div className="rounded-[20px] border border-border bg-surface-elevated p-6">
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-[14px] border border-border bg-surface">
-          {sample ? (
-            <img
-              src={apiClient.getPreviewUrl(sample.previewUrl)}
-              alt={`${sample.title} watermarked preview`}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-surface-muted px-6 text-center text-sm text-ink-muted">
-              Live component drop preview
-            </div>
-          )}
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-ink">
-            {sample ? sample.title : 'Curated React + Tailwind drops'}
-          </p>
-          {sample && (
-            <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-xs text-ink-muted">
-              {sample.category}
-            </span>
-          )}
-        </div>
-        <p className="mt-1.5 text-sm text-ink-muted">Every component has exactly one owner.</p>
-      </div>
-    </aside>
-  );
-}
+import { AuthPreviewPanel } from './LoginPage';
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -105,16 +59,19 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-10 pt-12 md:grid-cols-12 md:pt-16">
-      <div className="mx-auto w-full max-w-md md:col-span-6 md:mx-0">
-        <div className="rounded-[20px] border border-border bg-surface-elevated p-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+    <div className="grid min-h-[640px] border-b border-ink lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="flex items-center py-10 lg:border-r lg:border-ink lg:py-16 lg:pr-14">
+        <div className="w-full max-w-[460px]">
+          <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted">
+            Membership / 02
+          </p>
+          <h1 className="text-4xl font-semibold leading-[0.98] tracking-[-0.055em] text-ink sm:text-5xl">
             Create your{' '}
             <span className="whitespace-nowrap">
-              <span className="marker-highlight font-serif text-[1.08em] font-normal italic">OneOff</span> account
+              <span className="marker-highlight font-serif font-normal italic">OneOff</span> account
             </span>
           </h1>
-          <p className="mt-1.5 text-sm text-ink-muted">
+          <p className="mt-4 max-w-sm text-sm leading-6 text-ink-muted">
             Pick a public handle shown when you acquire a component.
           </p>
 
@@ -185,14 +142,14 @@ export function RegisterPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-ink-muted">
+          <p className="mt-6 text-sm text-ink-muted">
             Already have an account?{' '}
-            <Link to="/login" className="font-medium text-ink underline underline-offset-4">
+            <Link to="/login" className="font-semibold text-ink underline decoration-accent-detail decoration-2 underline-offset-4">
               Sign in
             </Link>
           </p>
         </div>
-      </div>
+      </section>
 
       <AuthPreviewPanel />
     </div>

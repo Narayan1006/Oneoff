@@ -4,7 +4,7 @@ import { apiClient, ApiError } from '../api/client';
 import type { ComponentSummary } from '../api/types';
 import { useAuth } from '../auth/authContext';
 
-function AuthPreviewPanel() {
+export function AuthPreviewPanel() {
   const [sample, setSample] = useState<ComponentSummary | null>(null);
 
   useEffect(() => {
@@ -19,33 +19,46 @@ function AuthPreviewPanel() {
   }, []);
 
   return (
-    <aside className="hidden md:col-span-6 md:block" aria-label="Featured drop preview">
-      <div className="rounded-[20px] border border-border bg-surface-elevated p-6">
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-[14px] border border-border bg-surface">
-          {sample ? (
-            <img
-              src={apiClient.getPreviewUrl(sample.previewUrl)}
-              alt={`${sample.title} watermarked preview`}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-surface-muted px-6 text-center text-sm text-ink-muted">
-              Live component drop preview
-            </div>
-          )}
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-ink">
-            {sample ? sample.title : 'Curated React + Tailwind drops'}
-          </p>
-          {sample && (
-            <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-xs text-ink-muted">
-              {sample.category}
-            </span>
-          )}
-        </div>
-        <p className="mt-1.5 text-sm text-ink-muted">Every component has exactly one owner.</p>
+    <aside
+      className="relative hidden overflow-hidden bg-yellow-tint p-10 lg:flex lg:flex-col lg:justify-between"
+      aria-label="Featured drop preview"
+    >
+      <div className="flex items-start justify-between">
+        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+          Today’s live edition
+        </span>
+        {sample && (
+          <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
+            {sample.category}
+          </span>
+        )}
       </div>
+
+      <div className="mx-auto w-full max-w-[500px]">
+        <div className="-rotate-2 overflow-hidden rounded-[20px] border border-border bg-surface-elevated shadow-[var(--shadow-soft)]">
+          <div className="aspect-[4/3] w-full bg-surface">
+            {sample ? (
+              <img
+                src={apiClient.getPreviewUrl(sample.previewUrl)}
+                alt={`${sample.title} watermarked preview`}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-surface-muted px-6 text-center text-sm text-ink-muted">
+                Live component drop preview
+              </div>
+            )}
+          </div>
+        </div>
+        <p className="mt-10 max-w-md text-3xl font-semibold leading-[1.04] tracking-[-0.04em] text-ink">
+          Every component has exactly{' '}
+          <span className="font-serif font-normal italic">one owner.</span>
+        </p>
+      </div>
+
+      <p className="text-xs leading-5 text-ink-muted">
+        Watermarked public preview imagery. Component source remains private.
+      </p>
     </aside>
   );
 }
@@ -92,16 +105,19 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl grid-cols-1 items-center gap-10 pt-12 md:grid-cols-12 md:pt-16">
-      <div className="mx-auto w-full max-w-md md:col-span-6 md:mx-0">
-        <div className="rounded-[20px] border border-border bg-surface-elevated p-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+    <div className="grid min-h-[640px] border-b border-ink lg:grid-cols-[0.9fr_1.1fr]">
+      <section className="flex items-center py-10 lg:border-r lg:border-ink lg:py-16 lg:pr-14">
+        <div className="w-full max-w-[460px]">
+          <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted">
+            Member access / 01
+          </p>
+          <h1 className="text-4xl font-semibold leading-[0.98] tracking-[-0.055em] text-ink sm:text-5xl">
             Sign in to{' '}
-            <span className="marker-highlight whitespace-nowrap font-serif text-[1.08em] font-normal italic">
+            <span className="marker-highlight whitespace-nowrap font-serif font-normal italic">
               OneOff
             </span>
           </h1>
-          <p className="mt-1.5 text-sm text-ink-muted">
+          <p className="mt-4 max-w-sm text-sm leading-6 text-ink-muted">
             Every component has exactly one owner.
           </p>
 
@@ -156,14 +172,14 @@ export function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-ink-muted">
+          <p className="mt-6 text-sm text-ink-muted">
             New here?{' '}
-            <Link to="/register" className="font-medium text-ink underline underline-offset-4">
+            <Link to="/register" className="font-semibold text-ink underline decoration-accent-detail decoration-2 underline-offset-4">
               Create an account
             </Link>
           </p>
         </div>
-      </div>
+      </section>
 
       <AuthPreviewPanel />
     </div>

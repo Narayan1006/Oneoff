@@ -16,10 +16,13 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
   const items = data?.content ?? [];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pt-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-5xl space-y-6 pt-10">
+      <div className="flex flex-col gap-4 border-b border-ink pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Admin Console</h1>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+            Curator tools
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Admin Console</h1>
           <p className="mt-1 text-sm text-ink-muted">
             Manage component uploads, drop schedules, and current inventory.
           </p>
@@ -28,13 +31,13 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
         <div className="flex flex-wrap gap-2">
           <Link
             to="/admin/upload"
-            className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink hover:bg-accent-hover"
+            className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-ink hover:bg-accent-hover"
           >
             Upload component
           </Link>
           <Link
             to="/admin/schedule"
-            className="rounded-lg border border-border bg-surface-elevated px-4 py-2 text-xs font-medium text-ink hover:bg-surface-muted"
+            className="rounded-full border border-control-border bg-surface-elevated px-4 py-2 text-xs font-medium text-ink hover:bg-yellow-tint"
           >
             Drop schedule
           </Link>
@@ -63,7 +66,7 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
             return (
               <article
                 key={item.id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-ink bg-surface-elevated p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -85,7 +88,7 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
                 {item.status === 'UPCOMING' && (
                   <Link
                     to="/admin/schedule"
-                    className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-muted"
+                    className="shrink-0 rounded-full border border-control-border bg-surface-elevated px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-yellow-tint"
                   >
                     Manage schedule
                   </Link>

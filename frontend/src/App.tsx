@@ -71,70 +71,110 @@ function TopBar() {
 
   return (
     <header
-      className={`sticky top-0 z-30 border-b border-border transition-colors ${
-        scrolled ? 'bg-surface/85 backdrop-blur-sm' : 'bg-surface'
+      className={`sticky top-0 z-30 border-b border-ink transition-colors ${
+        scrolled ? 'bg-surface/94 backdrop-blur-md' : 'bg-surface'
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-[1080px] items-center justify-between gap-4 px-5">
-        <Link to="/" className="text-lg font-semibold tracking-tight text-ink">
-          OneOff
-        </Link>
-
-        <nav aria-label="Primary navigation" className="hidden items-center gap-6 text-sm md:flex">
-          <Link to="/" className="text-ink-muted hover:text-ink">
-            Drops
+      <div className="mx-auto max-w-[1180px] px-5 sm:px-8">
+        <div className="grid h-16 grid-cols-[1fr_auto] items-center md:grid-cols-3">
+          <Link to="/" className="justify-self-start text-2xl font-semibold tracking-[-0.065em] text-ink">
+            OneOff<span className="text-accent-detail">.</span>
           </Link>
-          {isLoading ? (
-            <span className="text-xs text-ink-muted" aria-hidden="true">
-              …
-            </span>
-          ) : user ? (
-            <>
-              <Link to="/me/claims" className="text-ink-muted hover:text-ink">
-                My Claims
-              </Link>
-              <Link to="/me/components" className="text-ink-muted hover:text-ink">
-                My Components
-              </Link>
-              {user.role === 'ADMIN' && (
-                <Link to="/admin" className="text-ink-muted hover:text-ink">
-                  Admin
-                </Link>
-              )}
-              <span className="font-serif text-lg italic text-ink">@{user.handle}</span>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="rounded-full border border-border bg-surface-elevated px-4 py-1.5 text-xs font-medium text-ink transition hover:bg-surface-muted"
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/login" className="text-ink-muted hover:text-ink">
-                Sign in
-              </Link>
-              <Link
-                to="/register"
-                className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
-              >
-                Register
-              </Link>
-            </>
-          )}
-        </nav>
 
-        <button
-          ref={menuButtonRef}
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-nav-sheet"
-          onClick={() => setMenuOpen(true)}
-          className="rounded-[12px] border border-border bg-surface-elevated px-3.5 py-1.5 text-xs font-medium text-ink md:hidden"
-        >
-          Menu
-        </button>
+          <p className="hidden justify-self-center text-xs text-ink-muted md:block">
+            One component. One owner.
+          </p>
+
+          <div className="hidden items-center justify-self-end gap-4 md:flex">
+            {isLoading ? (
+              <span className="text-xs text-ink-muted" aria-hidden="true">
+                …
+              </span>
+            ) : user ? (
+              <>
+                <span className="border-l border-border pl-5 font-serif text-lg italic text-ink">
+                  @{user.handle}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="rounded-full border border-control-border bg-surface-elevated px-4 py-1.5 text-xs font-semibold text-ink transition hover:bg-surface-muted"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="text-sm font-semibold text-ink hover:text-accent-detail">
+                  Sign in
+                </Link>
+                <Link
+                  to="/register"
+                  className="rounded-full bg-accent px-5 py-2 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
+                >
+                  Register
+                </Link>
+              </>
+            )}
+          </div>
+
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav-sheet"
+            onClick={() => setMenuOpen(true)}
+            className="justify-self-end rounded-xl border border-control-border bg-surface-elevated px-3.5 py-1.5 text-xs font-semibold text-ink md:hidden"
+          >
+            Menu
+          </button>
+        </div>
+
+        <div className="hidden h-10 items-center justify-between border-t border-border md:flex">
+          <nav aria-label="Primary navigation" className="flex items-center gap-7">
+            <Link
+              to="/"
+              className={`text-xs uppercase tracking-[0.08em] ${
+                location.pathname === '/' ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              Drops
+            </Link>
+            {user && (
+              <>
+                <Link
+                  to="/me/claims"
+                  className={`text-xs uppercase tracking-[0.08em] ${
+                    location.pathname === '/me/claims' ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  My Claims
+                </Link>
+                <Link
+                  to="/me/components"
+                  className={`text-xs uppercase tracking-[0.08em] ${
+                    location.pathname === '/me/components' ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  My Components
+                </Link>
+                {user.role === 'ADMIN' && (
+                  <Link
+                    to="/admin"
+                    className={`text-xs uppercase tracking-[0.08em] ${
+                      location.pathname.startsWith('/admin') ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    Admin
+                  </Link>
+                )}
+              </>
+            )}
+          </nav>
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+            Single-owner archive
+          </span>
+        </div>
       </div>
 
       {menuOpen && (
@@ -145,69 +185,97 @@ function TopBar() {
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
-            className="ml-auto flex h-full w-72 flex-col gap-5 border-l border-border bg-surface p-6"
+            className="flex h-full w-full flex-col justify-between bg-surface p-5"
           >
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <span className="text-base font-semibold text-ink">OneOff</span>
+            <div className="flex h-14 items-center justify-between border-b border-border">
+              <span className="text-xl font-semibold tracking-[-0.055em] text-ink">
+                OneOff<span className="text-accent-detail">.</span>
+              </span>
               <button
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
                   menuButtonRef.current?.focus();
                 }}
-                className="rounded-[12px] border border-border px-3 py-1 text-xs font-medium text-ink"
+                className="rounded-xl border border-control-border bg-surface-elevated px-4 py-2 text-xs font-semibold text-ink"
               >
                 Close
               </button>
             </div>
-            <nav aria-label="Mobile links" className="flex flex-col gap-4 text-base">
-              <Link to="/" onClick={() => setMenuOpen(false)} className="text-ink">
+            <nav aria-label="Mobile links" className="flex flex-1 flex-col justify-center">
+              <Link
+                to="/"
+                onClick={() => setMenuOpen(false)}
+                className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
+              >
+                <span className="font-mono text-[10px] text-ink-muted">01</span>
                 Drops
               </Link>
-              {isLoading ? (
-            <span className="text-xs text-ink-muted" aria-hidden="true">
-              …
-            </span>
-          ) : user ? (
+              {user && (
                 <>
-                  <Link to="/me/claims" onClick={() => setMenuOpen(false)} className="text-ink">
+                  <Link
+                    to="/me/claims"
+                    onClick={() => setMenuOpen(false)}
+                    className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
+                  >
+                    <span className="font-mono text-[10px] text-ink-muted">02</span>
                     My Claims
                   </Link>
-                  <Link to="/me/components" onClick={() => setMenuOpen(false)} className="text-ink">
+                  <Link
+                    to="/me/components"
+                    onClick={() => setMenuOpen(false)}
+                    className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
+                  >
+                    <span className="font-mono text-[10px] text-ink-muted">03</span>
                     My Components
                   </Link>
                   {user.role === 'ADMIN' && (
-                    <Link to="/admin" onClick={() => setMenuOpen(false)} className="text-ink">
+                    <Link
+                      to="/admin"
+                      onClick={() => setMenuOpen(false)}
+                      className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
+                    >
+                      <span className="font-mono text-[10px] text-ink-muted">04</span>
                       Admin
                     </Link>
                   )}
-                  <span className="font-serif text-lg italic text-ink-muted">@{user.handle}</span>
+                </>
+              )}
+            </nav>
+            <div className="border-t border-border pt-4">
+              {isLoading ? null : user ? (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-serif text-lg italic text-ink">@{user.handle}</span>
                   <button
                     type="button"
                     onClick={() => {
                       setMenuOpen(false);
                       void logout();
                     }}
-                    className="mt-2 rounded-full border border-border bg-surface-elevated px-4 py-2 text-sm font-medium text-ink"
+                    className="rounded-full border border-control-border bg-surface-elevated px-4 py-2 text-sm font-semibold text-ink"
                   >
                     Sign out
                   </button>
-                </>
+                </div>
               ) : (
-                <>
-                  <Link to="/login" onClick={() => setMenuOpen(false)} className="text-ink">
+                <div className="grid grid-cols-2 gap-3">
+                  <Link
+                    to="/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="rounded-xl border border-control-border bg-surface-elevated py-3 text-center text-sm font-semibold text-ink"
+                  >
                     Sign in
                   </Link>
                   <Link
                     to="/register"
                     onClick={() => setMenuOpen(false)}
-                    className="rounded-full bg-accent px-4 py-2.5 text-center text-sm font-semibold text-accent-ink"
+                    className="rounded-full bg-accent py-3 text-center text-sm font-semibold text-accent-ink"
                   >
                     Register
                   </Link>
-                </>
+                </div>
               )}
-            </nav>
+            </div>
           </div>
         </div>
       )}
@@ -243,7 +311,7 @@ export function AppRoutes() {
       </a>
       <TopBar />
       <ActiveHoldBanner />
-      <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[1080px] px-5 pb-28 outline-none">
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[1180px] px-5 pb-28 outline-none sm:px-8">
         <Routes>
           <Route path="/" element={<DropFeedPage />} />
           <Route path="/components/:id" element={<ComponentDetailPage />} />

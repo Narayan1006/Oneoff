@@ -115,7 +115,7 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
   return (
     <aside
       aria-label="Active hold banner"
-      className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-[680px] -translate-x-1/2 rounded-full border border-border bg-surface-elevated px-5 py-3 shadow-[0_10px_30px_rgba(28,26,20,0.10)]"
+      className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-[680px] -translate-x-1/2 rounded-full border border-ink bg-surface-elevated px-5 py-3 shadow-[var(--shadow-soft)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         {activeHold ? (

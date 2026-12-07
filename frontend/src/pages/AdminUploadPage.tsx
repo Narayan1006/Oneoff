@@ -143,10 +143,15 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pt-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Upload Component</h1>
-        <Link to="/admin" className="text-sm text-ink-muted hover:text-ink">
+    <div className="mx-auto max-w-2xl space-y-6 pt-10">
+      <div className="flex items-center justify-between border-b border-ink pb-6">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+            Curator tools
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Upload Component</h1>
+        </div>
+        <Link to="/admin" className="text-sm font-medium text-ink-muted hover:text-ink">
           ← Admin console
         </Link>
       </div>
@@ -164,7 +169,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-border bg-surface-elevated p-6"
+        className="space-y-4 rounded-xl border border-ink bg-surface-elevated p-6"
         noValidate
       >
         <div>
