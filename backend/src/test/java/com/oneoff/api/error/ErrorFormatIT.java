@@ -57,4 +57,27 @@ class ErrorFormatIT extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/loadtest/reset"))
             .andExpect(status().isNotFound());
     }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void wrongMethodReturns405WithoutInternals() throws Exception {
+        mockMvc.perform(get("/api/admin/components"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+            .andExpect(jsonPath("$.requestId").isNotEmpty())
+            .andExpect(jsonPath("$.timestamp").isNotEmpty())
+            .andExpect(jsonPath("$.message").value(not(containsString("Exception"))));
+    }
+
+    @Test
+    @WithMockUser
+    void invalidUuidPathVariableReturns400WithoutInternals() throws Exception {
+        mockMvc.perform(post("/api/claims/undefined/confirm"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+            .andExpect(jsonPath("$.requestId").isNotEmpty())
+            .andExpect(jsonPath("$.timestamp").isNotEmpty())
+            .andExpect(jsonPath("$.message").value(not(containsString("UUID"))))
+            .andExpect(jsonPath("$.message").value(not(containsString("Exception"))));
+    }
 }
