@@ -47,13 +47,13 @@ async function run() {
 
   // 2. Open an AVAILABLE component from Live now
   const liveSection = page.locator('section', { has: page.getByRole('heading', { name: 'Live now' }) });
-  const firstCardLink = liveSection.locator('article a').first();
-  const compHref = await firstCardLink.getAttribute('href');
-  assert.ok(compHref, 'Expected an AVAILABLE component card link in Live now');
-  await firstCardLink.click();
+  const cardLinks = liveSection.locator('article a');
+  const firstHref = await cardLinks.nth(0).getAttribute('href');
+  assert.ok(firstHref, 'Expected at least 1 AVAILABLE component card link in Live now');
+  await page.locator(`a[href="${firstHref}"]`).first().click();
   await page.waitForURL(/\/components\/.+/);
 
-  // 3. Place hold and verify active-hold banner with countdown
+  // 3. Place hold, verify active-hold banner with countdown, then Cancel hold -> returns to AVAILABLE
   const holdBtn = page.getByRole('button', { name: /Hold component/i });
   await holdBtn.waitFor();
   await holdBtn.click();
@@ -65,7 +65,39 @@ async function run() {
   assert.match(bannerText ?? '', /\d{2}:\d{2}/, `Expected mm:ss countdown in banner, got: ${bannerText}`);
   console.log('BANNER_TEXT:', bannerText?.trim());
 
-  // 4. Confirm the hold from the banner and wait for confirmation to complete
+  await banner.getByRole('button', { name: /Cancel hold/i }).click();
+  await Promise.all([
+    page.waitForResponse((res) => res.url().includes('/api/claims/') && res.request().method() === 'DELETE' && res.ok()),
+    banner.getByRole('button', { name: /Yes, cancel/i }).click(),
+  ]);
+  await page.getByText(/Hold cancelled\. Component is available again\./i).waitFor();
+  await page.getByRole('link', { name: /Back to drops/i }).click();
+  await page.waitForURL(`${BASE_URL}/`);
+  await page.locator(`a[href="${firstHref}"]`).first().click();
+  await page.waitForURL(/\/components\/.+/);
+  await holdBtn.waitFor();
+  console.log('CANCEL_RETURNED_TO_AVAILABLE');
+
+  // 4. Re-hold first component, navigate to a second AVAILABLE component (if present) to verify ACTIVE_HOLD_EXISTS
+  await holdBtn.click();
+  await banner.waitFor();
+
+  await page.getByRole('link', { name: /Back to drops/i }).click();
+  await page.waitForURL(`${BASE_URL}/`);
+  const secondLink = liveSection.locator('article a').first();
+  const secondHref = await secondLink.getAttribute('href').catch(() => null);
+  if (secondHref && secondHref !== firstHref) {
+    await secondLink.click();
+    await page.waitForURL(/\/components\/.+/);
+    await page.getByRole('button', { name: /Hold component/i }).click();
+    await page.getByText(/Active hold exists/i).waitFor();
+    const activeLink = page.getByRole('link', { name: /View your active hold/i });
+    await activeLink.waitFor();
+    assert.equal(await activeLink.getAttribute('href'), '/me/claims');
+    console.log('ACTIVE_HOLD_EXISTS_UI_PASS');
+  }
+
+  // 5. Confirm the hold from the banner and wait for confirmation to complete
   const [confirmRes] = await Promise.all([
     page.waitForResponse((res) => res.url().includes('/confirm') && res.request().method() === 'POST'),
     banner.getByRole('button', { name: /Confirm/i }).click(),

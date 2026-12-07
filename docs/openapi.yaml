@@ -185,3 +185,72 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message, requestId, timestamp]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string }
+        timestamp: { type: string, format: date-time }
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresInSeconds]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        tokenType: { type: string }
+        expiresInSeconds: { type: integer }
+    MeResponse:
+      type: object
+      required: [id, handle, role]
+      properties:
+        id: { type: string, format: uuid }
+        handle: { type: string }
+        role: { type: string }
+    ComponentSummary:
+      type: object
+      required: [id, title, description, tags, category, status, dropAt, countdownSeconds, acquiredBy, previewUrl, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        tags: { type: array, items: { type: string } }
+        category: { type: string }
+        status: { type: string }
+        dropAt: { type: string, nullable: true }
+        countdownSeconds: { type: integer, nullable: true }
+        acquiredBy: { type: string, nullable: true }
+        previewUrl: { type: string }
+        createdAt: { type: string }
+    ClaimResponse:
+      type: object
+      required: [id, componentId, state, expiresAt, createdAt, confirmedAt, cancelledAt]
+      properties:
+        id: { type: string, format: uuid }
+        componentId: { type: string, format: uuid }
+        state: { type: string }
+        expiresAt: { type: string }
+        createdAt: { type: string }
+        confirmedAt: { type: string, nullable: true }
+        cancelledAt: { type: string, nullable: true }
+    QuotaResponse:
+      type: object
+      required: [used, limit, nextSlotOpensAt, activeHold]
+      properties:
+        used: { type: integer }
+        limit: { type: integer }
+        nextSlotOpensAt: { type: string, nullable: true }
+        activeHold:
+          $ref: '#/components/schemas/ClaimResponse'
+    OwnedComponentSummary:
+      type: object
+      required: [id, title, category, version, createdAt, downloadCount]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        category: { type: string }
+        version: { type: integer }
+        createdAt: { type: string }
+        downloadCount: { type: integer }

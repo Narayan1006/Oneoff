@@ -80,4 +80,13 @@ class ErrorFormatIT extends AbstractIntegrationTest {
             .andExpect(jsonPath("$.message").value(not(containsString("UUID"))))
             .andExpect(jsonPath("$.message").value(not(containsString("Exception"))));
     }
+
+    @Test
+    void rejectedCorsOriginReturns403InStandardFormat() throws Exception {
+        mockMvc.perform(get("/api/components").header("Origin", "https://evil.example.com"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("CORS_FORBIDDEN"))
+            .andExpect(jsonPath("$.message").value("Origin is not allowed by CORS policy."))
+            .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
 }
