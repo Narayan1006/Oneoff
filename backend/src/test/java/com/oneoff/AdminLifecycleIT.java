@@ -59,7 +59,7 @@ class AdminLifecycleIT extends AbstractIntegrationTest {
     @Autowired private StorageService storageService;
 
     private String adminToken() {
-        User admin = userRepository.findByEmail("admin@oneoff.local")
+        User admin = userRepository.findByEmailIgnoreCase("admin@oneoff.local")
             .orElseGet(() -> userRepository.save(new User(
                 UUID.randomUUID(),
                 "admin_it_" + System.nanoTime() + "@oneoff.local",
