@@ -6,6 +6,8 @@ import { IdempotencyAttemptManager } from '../api/idempotency';
 import type { ClaimState } from '../api/types';
 import { useAuth } from '../auth/authContext';
 import { Countdown } from '../components/Countdown';
+import { OutageRetryState } from '../components/OutageRetryState';
+import { useToast } from '../components/toastContext';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
 
 interface MyClaimsPageProps {
@@ -40,6 +42,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
   const attemptManagerRef = useRef<IdempotencyAttemptManager>(new IdempotencyAttemptManager());
   const statusRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef<boolean>(true);
+  const { showToast } = useToast();
 
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
@@ -85,7 +88,9 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
       retry();
       if (!mountedRef.current) return;
       if (!result.idempotentReplay) {
-        setStatusMessage('Claim confirmed! Visit My Components to download.');
+        const msg = 'Claim confirmed! Visit My Components to download.';
+        setStatusMessage(msg);
+        showToast({ kind: 'success', message: msg });
       }
     } catch (err) {
       if (!mountedRef.current) return;
@@ -94,6 +99,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
       }
       const mapped = mapApiError(err);
       setActionError(mapped);
+      showToast({ kind: 'error', message: mapped.message });
       if (mapped.retryAfterSeconds) {
         setCooldownSeconds(mapped.retryAfterSeconds);
       }
@@ -187,16 +193,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
       {isLoading && <p className="text-sm text-ink-muted">Loading claims…</p>}
 
       {!isLoading && Boolean(error) && (
-        <div role="alert" className="rounded-[16px] border border-danger/20 bg-danger-bg p-6 text-sm text-danger">
-          <p>Unable to load claims.</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-3 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink"
-          >
-            Retry
-          </button>
-        </div>
+        <OutageRetryState message="Unable to load claims." onRetry={retry} />
       )}
 
       {!isLoading && !error && claims && claims.length === 0 && (

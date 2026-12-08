@@ -4,6 +4,7 @@ import { apiClient, type ApiClient } from '../api/client';
 import { mapApiError, type MappedErrorInfo } from '../api/errors';
 import { useAuth } from '../auth/authContext';
 import { Countdown } from '../components/Countdown';
+import { useToast } from '../components/toastContext';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
 
 interface ComponentDetailPageProps {
@@ -36,6 +37,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
   const { id = '' } = useParams<{ id: string }>();
   const location = useLocation();
   const { user, quota, refreshQuota } = useAuth();
+  const { showToast } = useToast();
 
   const { data: item, isLoading, error, retry } = useAbortableQuery(
     (signal) => client.getComponent(id, signal),
@@ -109,10 +111,12 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
       retry();
       if (!mountedRef.current) return;
       setHoldSuccess('Hold placed for 10 minutes. Confirm or cancel in the banner below.');
+      showToast({ kind: 'success', message: 'Hold placed for 10 minutes.' });
     } catch (err) {
       if (!mountedRef.current) return;
       const mapped = mapApiError(err);
       setHoldError(mapped);
+      showToast({ kind: 'error', message: mapped.message });
       if (mapped.retryAfterSeconds) {
         setCooldownSeconds(mapped.retryAfterSeconds);
       }
@@ -263,7 +267,14 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
                   </p>
                 </div>
               )}
-              {item.status === 'HELD' && <span className="text-ink-muted">Currently held by another member</span>}
+              {item.status === 'HELD' && (
+                <span className="flex items-center gap-2 font-medium text-ink">
+                  <span className="h-2 w-2 rounded-full bg-warning" aria-hidden="true" />
+                  {quota?.activeHold?.componentId === item.id
+                    ? 'Held by you'
+                    : 'Currently held by another member'}
+                </span>
+              )}
             </div>
 
             {user && quota && (

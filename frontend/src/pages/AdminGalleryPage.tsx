@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { apiClient, type ApiClient } from '../api/client';
 import { formatIstAndLocal } from '../api/serverTime';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
+import { OutageRetryState } from '../components/OutageRetryState';
 
 interface AdminGalleryPageProps {
   client?: ApiClient;
@@ -47,16 +48,7 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
       {isLoading && <p className="text-sm text-ink-muted">Loading component gallery…</p>}
 
       {!isLoading && Boolean(error) && (
-        <div role="alert" className="rounded-xl border border-danger/20 bg-danger-bg p-4 text-sm text-danger">
-          <p>Unable to load components.</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-2 rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink"
-          >
-            Retry
-          </button>
-        </div>
+        <OutageRetryState message="Unable to load components." onRetry={retry} />
       )}
 
       {!isLoading && !error && (

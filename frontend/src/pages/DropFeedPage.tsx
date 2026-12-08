@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { apiClient, type ApiClient } from '../api/client';
 import type { ComponentCategory, ComponentStatus, ComponentSummary } from '../api/types';
 import { ComponentCard } from '../components/ComponentCard';
+import { OutageRetryState } from '../components/OutageRetryState';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
 
 const CATEGORIES: Array<{ value: '' | ComponentCategory; label: string }> = [
@@ -185,19 +186,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
       {isLoading && <FeedSkeleton />}
 
       {!isLoading && Boolean(error) && (
-        <div
-          role="alert"
-          className="rounded-[20px] border border-danger/20 bg-danger-bg p-8 text-sm text-danger"
-        >
-          <p className="text-base font-medium">We could not load the drops. Try again.</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-4 rounded-full bg-accent px-5 py-2 text-xs font-semibold text-accent-ink hover:bg-accent-hover"
-          >
-            Retry
-          </button>
-        </div>
+        <OutageRetryState message="We could not load the drops. Try again." onRetry={retry} />
       )}
 
       {!isLoading && !error && items.length === 0 && (
@@ -246,8 +235,9 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
           {visibleUpcoming.length > 0 && (
             <section
               aria-labelledby="section-upcoming"
-              className="-mx-5 border-y border-ink bg-accent-tint px-5 py-10 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10 md:py-12"
+              className="relative left-1/2 w-screen -translate-x-1/2 border-y border-ink bg-accent-tint px-5 py-10 sm:px-8 lg:px-10 md:py-12"
             >
+              <div className="mx-auto max-w-[1440px]">
               <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono text-xs tabular-nums text-ink-muted">02</span>
@@ -282,6 +272,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
                     </p>
                   </div>
                 ))}
+              </div>
               </div>
             </section>
           )}

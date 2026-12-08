@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient, type ApiClient } from '../api/client';
 import { mapApiError, type MappedErrorInfo } from '../api/errors';
+import { OutageRetryState } from '../components/OutageRetryState';
+import { useToast } from '../components/toastContext';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
 
 interface MyComponentsPageProps {
@@ -17,6 +19,7 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<MappedErrorInfo | null>(null);
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
+  const { showToast } = useToast();
   const statusRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef<boolean>(true);
 
@@ -54,11 +57,15 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
         URL.revokeObjectURL(url);
       }
       if (!mountedRef.current) return;
-      setDownloadStatus(`Downloaded ${title} (${result.filename}).`);
+      const msg = `Downloaded ${title} (${result.filename}).`;
+      setDownloadStatus(msg);
+      showToast({ kind: 'success', message: msg });
       retry();
     } catch (err) {
       if (!mountedRef.current) return;
-      setDownloadError(mapApiError(err));
+      const mapped = mapApiError(err);
+      setDownloadError(mapped);
+      showToast({ kind: 'error', message: mapped.message });
     } finally {
       if (mountedRef.current) setDownloadingId(null);
     }
@@ -95,16 +102,7 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
       {isLoading && <p className="text-sm text-ink-muted">Loading your components…</p>}
 
       {!isLoading && Boolean(error) && (
-        <div role="alert" className="rounded-[16px] border border-danger/20 bg-danger-bg p-6 text-sm text-danger">
-          <p>Unable to load owned components.</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-3 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink"
-          >
-            Retry
-          </button>
-        </div>
+        <OutageRetryState message="Unable to load owned components." onRetry={retry} />
       )}
 
       {!isLoading && !error && items && items.length === 0 && (

@@ -17,6 +17,11 @@ export function AuthProvider({
   const [user, setUser] = useState<MeResponse | null>(null);
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
+
+  const dismissSessionExpired = useCallback(() => {
+    setSessionExpired(false);
+  }, []);
 
   const refreshQuota = useCallback(
     async (signal?: AbortSignal): Promise<QuotaResponse | null> => {
@@ -42,6 +47,7 @@ export function AuthProvider({
     client.setOnAuthFailure(() => {
       setUser(null);
       setQuota(null);
+      setSessionExpired(true);
     });
     return () => {
       client.setOnAuthFailure(undefined);
@@ -86,6 +92,7 @@ export function AuthProvider({
       await client.login(payload);
       const me = await client.me();
       setUser(me);
+      setSessionExpired(false);
       await refreshQuota();
       return me;
     },
@@ -97,6 +104,7 @@ export function AuthProvider({
       await client.register(payload);
       const me = await client.me();
       setUser(me);
+      setSessionExpired(false);
       await refreshQuota();
       return me;
     },
@@ -109,12 +117,23 @@ export function AuthProvider({
     } finally {
       setUser(null);
       setQuota(null);
+      setSessionExpired(false);
     }
   }, [client]);
 
   const value = useMemo(
-    () => ({ user, quota, isLoading, login, register, logout, refreshQuota }),
-    [user, quota, isLoading, login, register, logout, refreshQuota],
+    () => ({
+      user,
+      quota,
+      isLoading,
+      sessionExpired,
+      dismissSessionExpired,
+      login,
+      register,
+      logout,
+      refreshQuota,
+    }),
+    [user, quota, isLoading, sessionExpired, dismissSessionExpired, login, register, logout, refreshQuota],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

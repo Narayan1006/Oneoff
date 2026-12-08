@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { useAuth } from './auth/authContext';
 import { ActiveHoldBanner } from './components/ActiveHoldBanner';
 import { AdminRoute } from './components/AdminRoute';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { SessionExpiredBanner } from './components/SessionExpiredBanner';
+import { ToastProvider } from './components/ToastProvider';
 import { AdminGalleryPage } from './pages/AdminGalleryPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { AdminUploadPage } from './pages/AdminUploadPage';
@@ -13,6 +15,7 @@ import { DropFeedPage } from './pages/DropFeedPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyClaimsPage } from './pages/MyClaimsPage';
 import { MyComponentsPage } from './pages/MyComponentsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
 
 function TopBar() {
@@ -302,15 +305,17 @@ export function AppRoutes() {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-screen bg-surface text-ink">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-accent focus:px-4 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-accent-ink"
-      >
-        Skip to content
-      </a>
-      <TopBar />
-      <ActiveHoldBanner />
+    <ToastProvider>
+      <div className="min-h-screen overflow-x-hidden bg-surface text-ink">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-accent focus:px-4 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-accent-ink"
+        >
+          Skip to content
+        </a>
+        <TopBar />
+        <SessionExpiredBanner />
+        <ActiveHoldBanner />
       <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] px-5 pb-20 outline-none sm:px-8 lg:px-10">
         <Routes>
           <Route path="/" element={<DropFeedPage />} />
@@ -357,10 +362,11 @@ export function AppRoutes() {
               </AdminRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-    </div>
+      </div>
+    </ToastProvider>
   );
 }
 

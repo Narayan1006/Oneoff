@@ -5,6 +5,8 @@ export interface AuthContextValue {
   user: MeResponse | null;
   quota: QuotaResponse | null;
   isLoading: boolean;
+  sessionExpired: boolean;
+  dismissSessionExpired(): void;
   login(payload: LoginRequest): Promise<MeResponse>;
   register(payload: RegisterRequest): Promise<MeResponse>;
   logout(): Promise<void>;
