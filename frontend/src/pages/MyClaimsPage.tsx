@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, apiClient, type ApiClient } from '../api/client';
+import { useComponentTitles } from '../api/componentTitleCache';
 import { mapApiError, type MappedErrorInfo } from '../api/errors';
 import { IdempotencyAttemptManager } from '../api/idempotency';
 import type { ClaimState } from '../api/types';
@@ -38,6 +39,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
     (signal) => client.listMyClaims(signal),
     [client],
   );
+  const claimTitles = useComponentTitles((claims ?? []).map((c) => c.componentId), client);
 
   const attemptManagerRef = useRef<IdempotencyAttemptManager>(new IdempotencyAttemptManager());
   const statusRef = useRef<HTMLDivElement | null>(null);
@@ -219,9 +221,9 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                   </span>
                   <Link
                     to={`/components/${claim.componentId}`}
-                    className="font-mono text-xs text-ink underline underline-offset-4"
+                    className="text-sm font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink"
                   >
-                    Component {claim.componentId.slice(0, 8)}
+                    {claimTitles[claim.componentId] ?? `Component ${claim.componentId.slice(0, 8)}`}
                   </Link>
                 </div>
                 <p className="font-mono text-xs tabular-nums text-ink-muted">

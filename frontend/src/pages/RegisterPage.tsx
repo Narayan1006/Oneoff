@@ -65,7 +65,7 @@ export function RegisterPage() {
           <p className="mb-4 font-mono text-xs uppercase tracking-[0.15em] text-ink-muted">
             Membership / 02
           </p>
-          <h1 className="text-4xl font-semibold leading-[0.98] tracking-[-0.055em] text-ink sm:text-5xl">
+          <h1 className="text-4xl font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-5xl">
             Create your{' '}
             <span className="whitespace-nowrap">
               <span className="marker-highlight font-serif font-normal italic">OneOff</span> account

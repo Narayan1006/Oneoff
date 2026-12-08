@@ -4,6 +4,7 @@ import { apiClient, type ApiClient } from '../api/client';
 import { mapApiError } from '../api/errors';
 import { formatIstAndLocal } from '../api/serverTime';
 import type { ComponentCategory, ComponentSummary } from '../api/types';
+import { AdminTabs } from '../components/AdminTabs';
 import { OutageRetryState } from '../components/OutageRetryState';
 import { useToast } from '../components/toastContext';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
@@ -140,7 +141,7 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
           <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             Curator tools
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Admin Console</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Component desk</h1>
           <p className="mt-1 text-sm text-ink-muted">
             Manage component uploads, drop schedules, and current inventory.
           </p>
@@ -161,6 +162,8 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
           </Link>
         </div>
       </div>
+
+      <AdminTabs />
 
       {actionError && (
         <div role="alert" className="rounded-xl border border-danger/30 bg-danger-bg p-4 text-sm text-danger">

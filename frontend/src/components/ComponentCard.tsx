@@ -100,7 +100,7 @@ export function ComponentCard({
 
             <Link
               to={`/components/${item.id}`}
-              className="block text-3xl font-semibold leading-[1.05] tracking-[-0.04em] text-ink hover:underline sm:text-4xl"
+              className="block text-3xl font-semibold leading-[1.05] tracking-[-0.015em] text-ink hover:underline sm:text-4xl"
             >
               {item.title}
             </Link>

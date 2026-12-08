@@ -4,6 +4,7 @@ import { ApiError, apiClient, type ApiClient } from '../api/client';
 import { mapApiError } from '../api/errors';
 import { formatIstAndLocal, istInputToUtcIso, utcIsoToIstInput } from '../api/serverTime';
 import { NotAllowedView } from '../components/AdminRoute';
+import { AdminTabs } from '../components/AdminTabs';
 import type { ComponentSummary } from '../api/types';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
 
@@ -146,6 +147,8 @@ export function AdminSchedulePage({ client = apiClient }: AdminSchedulePageProps
           ← Admin console
         </Link>
       </div>
+
+      <AdminTabs />
 
       <section className="rounded-xl border border-ink bg-accent-tint p-4">
         {!confirmAutoAssign ? (

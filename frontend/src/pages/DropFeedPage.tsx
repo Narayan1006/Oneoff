@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient, type ApiClient } from '../api/client';
 import type { ComponentCategory, ComponentStatus, ComponentSummary } from '../api/types';
 import { ComponentCard } from '../components/ComponentCard';
+import { Countdown } from '../components/Countdown';
 import { OutageRetryState } from '../components/OutageRetryState';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
 
@@ -27,17 +28,29 @@ const VALID_STATUSES = new Set(['AVAILABLE', 'UPCOMING', 'ACQUIRED']);
 const VALID_CATEGORIES = new Set(['navbar', 'hero', 'footer', 'card', 'form', 'other']);
 const MAX_PAGE_SIZE = 24;
 
+export const SHOW_UPCOMING_PREVIEWS = false;
+
 interface DropFeedPageProps {
   client?: ApiClient;
+  showUpcomingPreviews?: boolean;
 }
 
-function formatLocalDropTime(iso: string | null): string {
+function getViewerTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
+function formatLocalDropTime(iso: string | null, timeZone: string): string {
   if (!iso) return 'TBA';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'TBA';
   return date.toLocaleString(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone,
   });
 }
 
@@ -57,7 +70,11 @@ function FeedSkeleton() {
   );
 }
 
-export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
+export function DropFeedPage({
+  client = apiClient,
+  showUpcomingPreviews = SHOW_UPCOMING_PREVIEWS,
+}: DropFeedPageProps) {
+  const viewerTimeZone = getViewerTimeZone();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawStatus = searchParams.get('status') || '';
   const rawCat = searchParams.get('category') || '';
@@ -105,7 +122,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
             <p className="mb-4 font-mono text-xs uppercase tracking-[0.16em] text-ink-muted">
               The component bulletin
             </p>
-            <h1 id="feed-heading" className="max-w-4xl text-5xl font-semibold leading-[0.94] tracking-[-0.065em] text-ink sm:text-7xl">
+            <h1 id="feed-heading" className="max-w-4xl text-5xl font-semibold leading-[0.94] tracking-[-0.02em] text-ink sm:text-7xl">
               One thing.{' '}
               <span className="marker-highlight whitespace-nowrap font-serif font-normal italic">
                 One owner.
@@ -203,7 +220,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
               <div className="mb-5 flex items-baseline justify-between border-b border-ink pb-3">
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono text-xs tabular-nums text-ink-muted">01</span>
-                  <h2 id="section-live" className="text-2xl font-semibold tracking-[-0.04em] text-ink">
+                  <h2 id="section-live" className="text-2xl font-semibold tracking-[-0.015em] text-ink">
                     Live now
                   </h2>
                 </div>
@@ -219,13 +236,41 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
               />
 
               {liveNow.length > 1 && (
-                <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {liveNow.slice(1).map((item) => (
-                    <ComponentCard
+                <div className="mt-6 border-t border-ink">
+                  {liveNow.slice(1).map((item, idx) => (
+                    <article
                       key={item.id}
-                      item={item}
-                      previewBaseResolver={(url) => client.getPreviewUrl(url)}
-                    />
+                      className="group relative grid grid-cols-[44px_1fr_auto] items-center gap-4 border-b border-border py-4 transition-colors hover:bg-surface-elevated/60"
+                    >
+                      <span className="font-mono text-xs tabular-nums text-ink-muted">
+                        {String(idx + 2).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <Link
+                          to={`/components/${item.id}`}
+                          className="block truncate text-base font-semibold text-ink hover:underline"
+                        >
+                          {item.title}
+                        </Link>
+                        <span className="font-mono text-xs uppercase tracking-[0.08em] text-ink-muted">
+                          {item.category}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1 text-xs font-medium text-success">
+                        <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+                        Available
+                      </span>
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-28 top-1/2 z-20 hidden w-44 -translate-y-1/2 overflow-hidden rounded-xl border border-ink bg-surface-elevated opacity-0 shadow-[var(--shadow-soft)] transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 md:block"
+                      >
+                        <img
+                          src={client.getPreviewUrl(item.previewUrl)}
+                          alt=""
+                          className="aspect-[4/3] w-full object-cover"
+                        />
+                      </div>
+                    </article>
                   ))}
                 </div>
               )}
@@ -241,13 +286,13 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
               <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono text-xs tabular-nums text-ink-muted">02</span>
-                  <h2 id="section-upcoming" className="text-4xl font-semibold leading-none tracking-[-0.05em] text-ink sm:text-5xl">
+                  <h2 id="section-upcoming" className="text-4xl font-semibold leading-none tracking-[-0.02em] text-ink sm:text-5xl">
                     Dropping soon
                   </h2>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                   <p className="text-xs text-ink-muted">
-                    Local drop times ({Intl.DateTimeFormat().resolvedOptions().timeZone})
+                    Local drop times ({viewerTimeZone})
                   </p>
                   {hasMoreUpcoming && (
                     <button
@@ -260,19 +305,54 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleUpcoming.map((item) => (
-                  <div key={item.id} className="flex flex-col gap-1.5">
-                    <ComponentCard
-                      item={item}
-                      previewBaseResolver={(url) => client.getPreviewUrl(url)}
-                    />
-                    <p className="px-1 font-mono text-xs tabular-nums text-ink-muted">
-                      Drops {formatLocalDropTime(item.dropAt)}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              {showUpcomingPreviews ? (
+                <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleUpcoming.map((item) => (
+                    <div key={item.id} className="flex flex-col gap-1.5">
+                      <ComponentCard
+                        item={item}
+                        previewBaseResolver={(url) => client.getPreviewUrl(url)}
+                      />
+                      <p className="px-1 font-mono text-xs tabular-nums text-ink-muted">
+                        Drops {formatLocalDropTime(item.dropAt, viewerTimeZone)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="border-t border-ink">
+                  {visibleUpcoming.map((item, idx) => (
+                    <article
+                      key={item.id}
+                      className="grid grid-cols-[44px_1fr] gap-4 border-b border-ink/20 py-4 sm:grid-cols-[44px_1fr_auto] sm:items-center"
+                    >
+                      <span className="font-mono text-xs tabular-nums text-ink-muted">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0">
+                        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">
+                          {item.category}
+                        </span>
+                        <Link
+                          to={`/components/${item.id}`}
+                          className="mt-0.5 block truncate text-lg font-semibold text-ink hover:underline"
+                        >
+                          {item.title}
+                        </Link>
+                      </div>
+                      <div className="col-start-2 text-left sm:col-start-3 sm:text-right">
+                        <Countdown
+                          targetIso={item.dropAt}
+                          className="font-mono text-xl font-semibold tabular-nums text-ink"
+                        />
+                        <p className="font-mono text-xs tabular-nums text-ink-muted">
+                          Drops {formatLocalDropTime(item.dropAt, viewerTimeZone)}
+                        </p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
               </div>
             </section>
           )}
@@ -285,7 +365,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
                 </p>
                 <div className="mt-3 flex items-baseline gap-3">
                   <span className="font-mono text-xs tabular-nums text-ink-muted">03</span>
-                  <h2 id="section-acquired" className="text-3xl font-semibold tracking-[-0.04em] text-ink sm:text-4xl">
+                  <h2 id="section-acquired" className="text-3xl font-semibold tracking-[-0.015em] text-ink sm:text-4xl">
                     Acquired
                   </h2>
                 </div>

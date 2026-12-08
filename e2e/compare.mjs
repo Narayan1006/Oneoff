@@ -86,12 +86,22 @@ try {
   const figmaPage = await figmaCtx.newPage();
   await figmaPage.goto(FIGMA_URL, { waitUntil: 'load' });
   await figmaPage.waitForTimeout(500);
+  const figmaFonts = await figmaPage.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family)));
+  });
+  console.log('Loaded fonts (Figma Reference):', figmaFonts.join(', '));
 
   const appCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const appPage = await appCtx.newPage();
   await appPage.goto(`${APP_URL}/`, { waitUntil: 'load' });
   await appPage.getByRole('heading', { name: /One thing\./i }).waitFor();
   await appPage.waitForTimeout(400);
+  const appFonts = await appPage.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family)));
+  });
+  console.log('Loaded fonts (OneOff App):', appFonts.join(', '));
 
   // 1. Feed 1280 & 390
   await figmaPage.getByRole('button', { name: 'Feed' }).click();
@@ -166,11 +176,14 @@ try {
   const aComp1280 = await appPage.screenshot({ fullPage: true });
   await stitchSideBySide(stitchPage, fComp1280, aComp1280, 'Figma Component (1280)', 'OneOff Component Live (1280)', path.join(COMPARE_DIR, 'detail-live-1280.png'));
 
-  // Hold component -> compare Hold Bar at 390, 768, 1280, 1600 real viewports!
+  // Hold component -> compare Held-by-you detail & Hold Bar at 390, 768, 1280, 1600 real viewports!
   await appPage.getByRole('button', { name: /Hold component/i }).click();
   await appPage.getByText(/Active hold/i).waitFor();
   await figmaPage.getByRole('button', { name: 'Hold flow', exact: true }).click();
   await figmaPage.waitForTimeout(250);
+  const fHeld1280 = await figmaPage.screenshot({ fullPage: true });
+  const aHeld1280 = await appPage.screenshot({ fullPage: true });
+  await stitchSideBySide(stitchPage, fHeld1280, aHeld1280, 'Figma Held (1280)', 'OneOff Held by You (1280)', path.join(COMPARE_DIR, 'detail-held-1280.png'));
   for (const [w, h] of [
     [390, 844],
     [768, 1024],
@@ -223,6 +236,16 @@ try {
   const fAdmin = await figmaPage.screenshot({ fullPage: true });
   const aAdmin = await adminPage.screenshot({ fullPage: true });
   await stitchSideBySide(stitchPage, fAdmin, aAdmin, 'Figma Admin (1280)', 'OneOff Admin Upload (1280)', path.join(COMPARE_DIR, 'admin-upload-1280.png'));
+
+  await spaNavigate(adminPage, '/admin');
+  await adminPage.waitForTimeout(250);
+  const aAdminGallery = await adminPage.screenshot({ fullPage: true });
+  await stitchSideBySide(stitchPage, fAdmin, aAdminGallery, 'Figma Admin (1280)', 'OneOff Admin Gallery (1280)', path.join(COMPARE_DIR, 'admin-gallery-1280.png'));
+
+  await spaNavigate(adminPage, '/admin/schedule');
+  await adminPage.waitForTimeout(250);
+  const aAdminSchedule = await adminPage.screenshot({ fullPage: true });
+  await stitchSideBySide(stitchPage, fAdmin, aAdminSchedule, 'Figma Admin (1280)', 'OneOff Admin Schedule (1280)', path.join(COMPARE_DIR, 'admin-schedule-1280.png'));
 
   console.log('Comparison sheets and real-viewport checks COMPLETE.');
 } finally {

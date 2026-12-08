@@ -50,7 +50,7 @@ export function AuthPreviewPanel() {
             )}
           </div>
         </div>
-        <p className="mt-10 max-w-md text-3xl font-semibold leading-[1.04] tracking-[-0.04em] text-ink">
+        <p className="mt-10 max-w-md text-3xl font-semibold leading-[1.04] tracking-[-0.015em] text-ink">
           Every component has exactly{' '}
           <span className="font-serif font-normal italic">one owner.</span>
         </p>
@@ -111,7 +111,7 @@ export function LoginPage() {
           <p className="mb-4 font-mono text-xs uppercase tracking-[0.15em] text-ink-muted">
             Member access / 01
           </p>
-          <h1 className="text-4xl font-semibold leading-[0.98] tracking-[-0.055em] text-ink sm:text-5xl">
+          <h1 className="text-4xl font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-5xl">
             Sign in to{' '}
             <span className="marker-highlight whitespace-nowrap font-serif font-normal italic">
               OneOff

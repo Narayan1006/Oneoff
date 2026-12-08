@@ -36,7 +36,7 @@ describe('Utility screens & resilience states', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('heading', { name: /Page not found/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /This edition isn't in the archive/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Return to drops/i })).toHaveAttribute('href', '/');
   });
 

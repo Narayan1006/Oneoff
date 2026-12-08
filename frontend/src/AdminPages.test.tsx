@@ -99,7 +99,7 @@ describe('Step 4: Admin console UI, IST conversion & guards', () => {
       );
 
       // Missing title -> client validation alert
-      await user.click(screen.getByRole('button', { name: /Upload component/i }));
+      await user.click(screen.getByRole('button', { name: /Upload as draft/i }));
       expect(await screen.findByRole('alert')).toHaveTextContent(/Title and description are required/i);
 
       await user.type(screen.getByLabelText(/Title/i), 'New Card');
@@ -112,7 +112,7 @@ describe('Step 4: Admin console UI, IST conversion & guards', () => {
 
       expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
 
-      const submitBtn = screen.getByRole('button', { name: /Upload component/i });
+      const submitBtn = screen.getByRole('button', { name: /Upload as draft/i });
       await user.dblClick(submitBtn);
       expect(uploadCalls).toBe(1);
 

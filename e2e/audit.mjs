@@ -188,17 +188,81 @@ try {
   fs.writeFileSync(zipPath, createMinimalZip());
   fs.writeFileSync(pngPath, createMinimalPng());
 
+  // Invalid zip & oversized image inline validation checks
+  const badZipPath = path.join(tmpDir, 'bad-file.txt');
+  fs.writeFileSync(badZipPath, 'not a zip archive');
+  const hugeImgPath = path.join(tmpDir, 'huge-preview.png');
+  fs.writeFileSync(hugeImgPath, Buffer.alloc(5 * 1024 * 1024 + 1024, 0));
+
   await pageAdmin.getByRole('link', { name: 'Upload component' }).click();
   await pageAdmin.waitForURL(`${BASE_URL}/admin/upload`);
   await captureBothViewports(pageAdmin, 'admin-upload');
   await runAxe(pageAdmin, '/admin/upload');
 
+  // Verify word-spacing gap on headings across 390, 768, 1280, 1600 viewports using Range.getClientRects()
+  for (const [w, h] of [
+    [390, 844],
+    [768, 1024],
+    [1280, 800],
+    [1600, 900],
+  ]) {
+    await pageAdmin.setViewportSize({ width: w, height: h });
+    const gaps = await pageAdmin.evaluate(() => {
+      const results = [];
+      for (const heading of document.querySelectorAll('h1, h2')) {
+        const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          const text = node.textContent || '';
+          const regex = /(\S+)\s+(\S+)/g;
+          let match;
+          while ((match = regex.exec(text)) !== null) {
+            const r1 = document.createRange();
+            r1.setStart(node, match.index);
+            r1.setEnd(node, match.index + match[1].length);
+            const r2 = document.createRange();
+            const secondStart = match.index + match[0].length - match[2].length;
+            r2.setStart(node, secondStart);
+            r2.setEnd(node, secondStart + match[2].length);
+            const rects1 = r1.getClientRects();
+            const rects2 = r2.getClientRects();
+            if (rects1.length && rects2.length) {
+              const last1 = rects1[rects1.length - 1];
+              const first2 = rects2[0];
+              if (Math.abs(last1.top - first2.top) < last1.height * 0.6) {
+                results.push({
+                  pair: `${match[1]} ${match[2]}`,
+                  gap: Number((first2.left - last1.right).toFixed(2)),
+                });
+              }
+            }
+            regex.lastIndex = secondStart;
+          }
+        }
+      }
+      return results;
+    });
+    for (const g of gaps) {
+      assert.ok(g.gap >= 1.5, `Word spacing too narrow (${g.gap}px) at ${w}px for "${g.pair}"`);
+    }
+  }
+  await pageAdmin.setViewportSize({ width: 1280, height: 800 });
+
   const uniqueTitle = `Audit Pill Nav ${Date.now().toString().slice(-4)}`;
   await pageAdmin.getByLabel(/Title/i).fill(uniqueTitle);
   await pageAdmin.getByLabel(/Description/i).fill('Single-owner editorial navigation bar for the UI audit.');
-  await pageAdmin.locator('#up-zip').setInputFiles(zipPath);
+  await pageAdmin.locator('#up-zip').setInputFiles(badZipPath);
   await pageAdmin.locator('#up-image').setInputFiles(pngPath);
-  await pageAdmin.getByRole('button', { name: /Upload component/i }).click();
+  await pageAdmin.getByRole('button', { name: /Upload as draft/i }).click();
+  await pageAdmin.getByRole('alert').filter({ hasText: /zip/i }).waitFor();
+
+  await pageAdmin.locator('#up-zip').setInputFiles(zipPath);
+  await pageAdmin.locator('#up-image').setInputFiles(hugeImgPath);
+  await pageAdmin.getByRole('button', { name: /Upload as draft/i }).click();
+  await pageAdmin.getByRole('alert').filter({ hasText: /5 MB|image/i }).waitFor();
+
+  await pageAdmin.locator('#up-image').setInputFiles(pngPath);
+  await pageAdmin.getByRole('button', { name: /Upload as draft/i }).click();
   await pageAdmin.getByText(/Component uploaded/i).waitFor();
   await pageAdmin.getByRole('link', { name: /Admin console/i }).click();
   await pageAdmin.waitForURL(`${BASE_URL}/admin`);

@@ -48,8 +48,17 @@ body {
   background-color: var(--color-surface);
   color: var(--color-ink);
   line-height: 1.6;
+  word-spacing: 0.04em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4 {
+  word-spacing: 0.06em;
+}
+
+.font-serif {
+  word-spacing: 0.08em;
 }
 
 ::selection {

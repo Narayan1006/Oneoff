@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, apiClient, type ApiClient } from '../api/client';
+import { useComponentTitles } from '../api/componentTitleCache';
 import { mapApiError, type MappedErrorInfo } from '../api/errors';
 import { IdempotencyAttemptManager } from '../api/idempotency';
+import { getServerNowMs } from '../api/serverTime';
 import { useAuth } from '../auth/authContext';
 import { Countdown } from './Countdown';
 
@@ -13,6 +15,7 @@ interface ActiveHoldBannerProps {
 export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) {
   const { user, quota, refreshQuota } = useAuth();
   const activeHold = user ? quota?.activeHold ?? null : null;
+  const titles = useComponentTitles(activeHold ? [activeHold.componentId] : [], client);
 
   const attemptManagerRef = useRef<IdempotencyAttemptManager>(new IdempotencyAttemptManager());
   const statusRef = useRef<HTMLDivElement | null>(null);
@@ -23,6 +26,16 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorInfo, setErrorInfo] = useState<MappedErrorInfo | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => getServerNowMs());
+
+  useEffect(() => {
+    if (!activeHold) return;
+    setNowMs(getServerNowMs());
+    const id = window.setInterval(() => {
+      if (mountedRef.current) setNowMs(getServerNowMs());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeHold]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -112,37 +125,62 @@ export function ActiveHoldBanner({ client = apiClient }: ActiveHoldBannerProps) 
     }
   }
 
+  const expiresMs = activeHold ? Date.parse(activeHold.expiresAt) : Number.NaN;
+  const remainingSec = Number.isFinite(expiresMs) ? Math.max(0, Math.floor((expiresMs - nowMs) / 1000)) : 0;
+  const isExpired = Boolean(activeHold) && remainingSec <= 0;
+  const isExpiring = Boolean(activeHold) && remainingSec > 0 && remainingSec < 60;
+  const holdTitle = activeHold ? (titles[activeHold.componentId] ?? 'Active hold') : '';
+
+  const barToneClass = isExpired
+    ? 'border-danger bg-danger-bg'
+    : isExpiring
+      ? 'border-warning bg-warning-bg'
+      : 'border-ink bg-surface-elevated';
+
   return (
     <aside
       aria-label="Active hold banner"
-      className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-[680px] -translate-x-1/2 rounded-full border border-ink bg-surface-elevated px-5 py-3 shadow-[var(--shadow-soft)]"
+      data-hold-state={isExpired ? 'expired' : isExpiring ? 'expiring' : 'active'}
+      className={`fixed bottom-3 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-[740px] -translate-x-1/2 rounded-2xl border px-4 py-3 shadow-[var(--shadow-soft)] sm:bottom-4 sm:rounded-full sm:px-5 ${barToneClass}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         {activeHold ? (
           <>
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                <span className="h-2 w-2 rounded-full bg-accent-detail" aria-hidden="true" />
-                Active hold
-              </span>
-              <Link
-                to={`/components/${activeHold.componentId}`}
-                className="text-xs font-medium text-ink-muted underline underline-offset-4 hover:text-ink"
-              >
-                View
-              </Link>
+            <div className="flex items-center justify-between gap-3 sm:justify-start">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      isExpired ? 'bg-danger' : isExpiring ? 'bg-warning' : 'bg-accent-detail'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <Link
+                    to={`/components/${activeHold.componentId}`}
+                    className="truncate text-sm font-semibold text-ink hover:underline"
+                  >
+                    {holdTitle}
+                  </Link>
+                  <span className="sr-only">Active hold View</span>
+                </div>
+                <p className="pl-4 text-xs text-ink-muted">
+                  {isExpired ? 'Hold expired' : isExpiring ? 'Held for you · Expiring soon' : 'Held for you'}
+                </p>
+              </div>
               <Countdown
                 targetIso={activeHold.expiresAt}
                 labelPrefix="Expires in"
                 onReachZero={() => void refreshQuota()}
-                className="font-mono text-base font-semibold tabular-nums text-ink"
+                className={`shrink-0 font-mono text-sm font-semibold tabular-nums sm:text-base ${
+                  isExpired ? 'text-danger' : isExpiring ? 'text-warning' : 'text-ink'
+                }`}
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
-                disabled={pendingAction !== null || cooldownSeconds > 0}
+                disabled={pendingAction !== null || cooldownSeconds > 0 || isExpired}
                 onClick={() => void handleConfirm()}
                 className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
               >

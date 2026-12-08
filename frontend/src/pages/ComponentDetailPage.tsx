@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { apiClient, type ApiClient } from '../api/client';
+import { ApiError, apiClient, type ApiClient } from '../api/client';
 import { mapApiError, type MappedErrorInfo } from '../api/errors';
+import { IdempotencyAttemptManager } from '../api/idempotency';
 import { useAuth } from '../auth/authContext';
 import { Countdown } from '../components/Countdown';
 import { useToast } from '../components/toastContext';
@@ -46,10 +47,11 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
 
   const [countdownHitZero, setCountdownHitZero] = useState<boolean>(false);
   const [holdPending, setHoldPending] = useState<boolean>(false);
-  const [holdSuccess, setHoldSuccess] = useState<string | null>(null);
   const [holdError, setHoldError] = useState<MappedErrorInfo | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState<boolean>(false);
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
 
+  const attemptManagerRef = useRef<IdempotencyAttemptManager>(new IdempotencyAttemptManager());
   const backoffAttemptRef = useRef<number>(0);
   const statusRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef<boolean>(true);
@@ -63,6 +65,8 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
 
   useEffect(() => {
     setCountdownHitZero(false);
+    setHoldError(null);
+    setConfirmingCancel(false);
     backoffAttemptRef.current = 0;
   }, [id]);
 
@@ -88,10 +92,10 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
   }, [cooldownSeconds]);
 
   useEffect(() => {
-    if ((holdSuccess || holdError) && statusRef.current) {
+    if (holdError && statusRef.current) {
       statusRef.current.focus();
     }
-  }, [holdSuccess, holdError]);
+  }, [holdError]);
 
   const handleReachZero = useCallback(() => {
     setCountdownHitZero(true);
@@ -102,7 +106,6 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
     if (!item || holdPending || cooldownSeconds > 0) return;
     setHoldPending(true);
     setHoldError(null);
-    setHoldSuccess(null);
 
     try {
       await client.placeHold(item.id);
@@ -110,7 +113,6 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
       await refreshQuota();
       retry();
       if (!mountedRef.current) return;
-      setHoldSuccess('Hold placed for 10 minutes. Confirm or cancel in the banner below.');
       showToast({ kind: 'success', message: 'Hold placed for 10 minutes.' });
     } catch (err) {
       if (!mountedRef.current) return;
@@ -123,6 +125,57 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
       if (err && typeof err === 'object' && 'code' in err && (err as { code: string }).code === 'COMPONENT_UNAVAILABLE') {
         retry();
       }
+    } finally {
+      if (mountedRef.current) setHoldPending(false);
+    }
+  }
+
+  async function handleConfirmActiveHold() {
+    const activeHold = quota?.activeHold;
+    if (!activeHold || holdPending || cooldownSeconds > 0) return;
+    setHoldPending(true);
+    setHoldError(null);
+    const attemptId = `detail-confirm-${activeHold.id}`;
+    const key = attemptManagerRef.current.getKeyForAttempt(attemptId);
+    try {
+      const res = await client.confirmClaim(activeHold.id, key);
+      if (!mountedRef.current) return;
+      attemptManagerRef.current.clearAttempt(attemptId);
+      await refreshQuota();
+      retry();
+      if (!res.idempotentReplay) {
+        showToast({ kind: 'success', message: 'Claim confirmed! Added to My Components.' });
+      }
+    } catch (err) {
+      if (!mountedRef.current) return;
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429) {
+        attemptManagerRef.current.clearAttempt(attemptId);
+      }
+      const mapped = mapApiError(err);
+      setHoldError(mapped);
+      showToast({ kind: 'error', message: mapped.message });
+    } finally {
+      if (mountedRef.current) setHoldPending(false);
+    }
+  }
+
+  async function handleCancelActiveHold() {
+    const activeHold = quota?.activeHold;
+    if (!activeHold || holdPending) return;
+    setHoldPending(true);
+    setHoldError(null);
+    try {
+      await client.cancelClaim(activeHold.id);
+      if (!mountedRef.current) return;
+      setConfirmingCancel(false);
+      await refreshQuota();
+      retry();
+      showToast({ kind: 'success', message: 'Hold cancelled.' });
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const mapped = mapApiError(err);
+      setHoldError(mapped);
+      showToast({ kind: 'error', message: mapped.message });
     } finally {
       if (mountedRef.current) setHoldPending(false);
     }
@@ -182,7 +235,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
           <p className="mb-4 font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             {item.category} component / React + Tailwind
           </p>
-          <h1 className="max-w-4xl text-4xl font-semibold leading-[0.95] tracking-[-0.055em] text-ink sm:text-6xl">
+          <h1 className="max-w-4xl text-4xl font-semibold leading-[0.95] tracking-[-0.02em] text-ink sm:text-6xl">
             {item.title}
           </h1>
         </div>
@@ -268,12 +321,25 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
                 </div>
               )}
               {item.status === 'HELD' && (
-                <span className="flex items-center gap-2 font-medium text-ink">
-                  <span className="h-2 w-2 rounded-full bg-warning" aria-hidden="true" />
-                  {quota?.activeHold?.componentId === item.id
-                    ? 'Held by you'
-                    : 'Currently held by another member'}
-                </span>
+                <div className="space-y-2">
+                  <span className="flex items-center gap-2 font-medium text-ink">
+                    <span className="h-2 w-2 rounded-full bg-warning" aria-hidden="true" />
+                    {quota?.activeHold?.componentId === item.id
+                      ? 'Held by you'
+                      : 'Currently held by another member'}
+                  </span>
+                  {quota?.activeHold?.componentId === item.id && (
+                    <Countdown
+                      targetIso={quota.activeHold.expiresAt}
+                      labelPrefix="Expires in"
+                      onReachZero={() => {
+                        void refreshQuota();
+                        retry();
+                      }}
+                      className="block font-mono text-2xl font-medium tabular-nums text-ink"
+                    />
+                  )}
+                </div>
               )}
             </div>
 
@@ -319,6 +385,46 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
                     ? `Retry in ${cooldownSeconds}s`
                     : 'Hold component'}
               </button>
+            ) : user && item.status === 'HELD' && quota?.activeHold?.componentId === item.id ? (
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  disabled={holdPending || cooldownSeconds > 0}
+                  onClick={() => void handleConfirmActiveHold()}
+                  className="w-full rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+                >
+                  {holdPending ? 'Working…' : 'Confirm'}
+                </button>
+                {!confirmingCancel ? (
+                  <button
+                    type="button"
+                    disabled={holdPending}
+                    onClick={() => setConfirmingCancel(true)}
+                    className="w-full rounded-full border border-control-border bg-surface px-5 py-2.5 text-xs font-medium text-ink hover:bg-accent-tint"
+                  >
+                    Cancel hold
+                  </button>
+                ) : (
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={holdPending}
+                      onClick={() => void handleCancelActiveHold()}
+                      className="rounded-full bg-danger px-4 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Yes, cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={holdPending}
+                      onClick={() => setConfirmingCancel(false)}
+                      className="px-3 py-1.5 text-xs font-medium text-ink-muted"
+                    >
+                      Keep
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               <button
                 type="button"
@@ -333,27 +439,23 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
               </button>
             )}
 
-            {(holdSuccess || holdError) && (
+            {holdError && (
               <div
                 ref={statusRef}
                 tabIndex={-1}
                 role="status"
                 aria-live="polite"
-                className="rounded-[12px] border border-border bg-surface px-4 py-3 text-xs outline-none"
+                className="rounded-[12px] border border-danger/30 bg-danger-bg px-4 py-3 text-xs text-danger outline-none"
               >
-                {holdError ? (
-                  <div className="space-y-1 text-danger">
-                    <p className="font-semibold">{holdError.title}</p>
-                    <p>{holdError.message}</p>
-                    {holdError.actionTo && holdError.actionLabel && (
-                      <Link to={holdError.actionTo} className="inline-block underline">
-                        {holdError.actionLabel}
-                      </Link>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-success">{holdSuccess}</p>
-                )}
+                <div className="space-y-1">
+                  <p className="font-semibold">{holdError.title}</p>
+                  <p>{holdError.message}</p>
+                  {holdError.actionTo && holdError.actionLabel && (
+                    <Link to={holdError.actionTo} className="inline-block underline">
+                      {holdError.actionLabel}
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
           </div>
