@@ -22,7 +22,7 @@ function formatLocalDateTime(iso: string | null): string {
 function stateBadgeClass(state: ClaimState): string {
   switch (state) {
     case 'CONFIRMED':
-      return 'border border-border bg-yellow-tint text-ink';
+      return 'border border-border bg-accent-tint text-ink';
     case 'HELD':
       return 'border border-border bg-surface-muted text-ink';
     default:
@@ -132,7 +132,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
     <div className="space-y-8 pt-10">
       <div className="border-b border-ink pb-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             Personal archive
           </p>
           <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-ink">My Claims</h1>
@@ -142,7 +142,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
         {quota && (
           <section
             aria-label="Weekly quota meter"
-            className="rounded-xl border border-ink bg-yellow-tint px-5 py-3.5 text-sm"
+            className="rounded-xl border border-ink bg-accent-tint px-5 py-3.5 text-sm"
           >
             <div className="flex items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5" aria-hidden="true">
@@ -262,7 +262,7 @@ export function MyClaimsPage({ client = apiClient }: MyClaimsPageProps) {
                       type="button"
                       disabled={pendingId !== null}
                       onClick={() => setConfirmCancelId(claim.id)}
-                      className="rounded-full border border-control-border bg-surface-elevated px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-yellow-tint"
+                      className="rounded-full border border-control-border bg-surface-elevated px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-accent-tint"
                     >
                       Cancel
                     </button>

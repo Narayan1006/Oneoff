@@ -23,7 +23,7 @@ function contrastRatio(fg: string, bg: string): number {
 
 const SURFACE = '#F7F1E8';
 const SURFACE_ELEVATED = '#FFFCF7';
-const TINT = '#EAD6D3';
+const ACCENT_TINT = '#EAD6D3';
 const ACCENT = '#8F2638';
 const ACCENT_INK = '#FFFFFF';
 const INK = '#201A18';
@@ -39,7 +39,7 @@ describe('Editorial burgundy/parchment theme WCAG contrast', () => {
   it('muted text and placeholders clear 4.5:1 against all surfaces', () => {
     expect(contrastRatio(INK_MUTED, SURFACE)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(INK_MUTED, SURFACE_ELEVATED)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(INK_MUTED, TINT)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(INK_MUTED, ACCENT_TINT)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('primary button text clears 4.5:1 on burgundy accent', () => {
@@ -49,12 +49,16 @@ describe('Editorial burgundy/parchment theme WCAG contrast', () => {
   it('primary ink clears 4.5:1 on all surfaces', () => {
     expect(contrastRatio(INK, SURFACE)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(INK, SURFACE_ELEVATED)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(INK, TINT)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(INK, ACCENT_TINT)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('::selection (ink on accent-tint) clears 4.5:1', () => {
+    expect(contrastRatio(INK, ACCENT_TINT)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('focus ring (#201A18) clears 3:1 against adjacent backgrounds', () => {
     expect(contrastRatio(INK, SURFACE)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(INK, SURFACE_ELEVATED)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(INK, TINT)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(INK, ACCENT_TINT)).toBeGreaterThanOrEqual(3);
   });
 });

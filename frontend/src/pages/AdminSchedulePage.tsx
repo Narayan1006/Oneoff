@@ -91,7 +91,7 @@ export function AdminSchedulePage({ client = apiClient }: AdminSchedulePageProps
     <div className="mx-auto max-w-4xl space-y-6 pt-10">
       <div className="flex flex-col gap-4 border-b border-ink pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             Curator tools
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Drop Schedule</h1>
@@ -104,7 +104,7 @@ export function AdminSchedulePage({ client = apiClient }: AdminSchedulePageProps
         </Link>
       </div>
 
-      <section className="rounded-xl border border-ink bg-yellow-tint p-4">
+      <section className="rounded-xl border border-ink bg-accent-tint p-4">
         {!confirmAutoAssign ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink">

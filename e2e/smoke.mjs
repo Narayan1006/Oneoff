@@ -69,7 +69,11 @@ try {
   const consoleErrors = [];
   const pageErrors = [];
   pageA.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    if (msg.type() === 'error') {
+      const text = msg.text();
+      if (text.includes('403')) return; // expected anonymous POST /api/auth/refresh on initial load
+      consoleErrors.push(text);
+    }
   });
   pageA.on('pageerror', (err) => pageErrors.push(String(err)));
 
@@ -82,8 +86,8 @@ try {
   console.log(`Security headers verified on / and ${assetMatch[0]}`);
 
   // 2. Feed at 1280px + axe + screenshot + keyboard walkthrough
-  await pageA.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
-  await pageA.getByRole('heading', { name: /Today's drops/i }).waitFor();
+  await pageA.goto(`${BASE_URL}/`, { waitUntil: 'load' });
+  await pageA.getByRole('heading', { name: /One thing\./i }).waitFor();
   await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'feed-1280.png'), fullPage: false });
   await runAxe(pageA, '/');
   await tabAndAssertFocus(pageA, '/ (desktop)', 7);
@@ -111,7 +115,7 @@ try {
   assert.ok(compHref, 'Expected component card href');
   await firstCardLink.click();
   await pageA.waitForURL(/\/components\/.+/);
-  await pageA.getByRole('button', { name: /Hold component/i }).waitFor();
+  await pageA.getByRole('link', { name: /Sign in to claim/i }).waitFor();
   await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'detail-1280.png'), fullPage: false });
   await runAxe(pageA, '/components/:id');
   await tabAndAssertFocus(pageA, '/components/:id', 6);
@@ -121,7 +125,7 @@ try {
   await pageA.setViewportSize({ width: 1280, height: 800 });
 
   // 5. Login & Register pages at 1280px and 390px + axe + keyboard walkthrough
-  await pageA.getByRole('link', { name: 'Sign in' }).click();
+  await pageA.getByRole('link', { name: 'Sign in', exact: true }).click();
   await pageA.waitForURL(`${BASE_URL}/login`);
   await pageA.screenshot({ path: path.join(SCREENSHOT_DIR, 'login-1280.png'), fullPage: false });
   await runAxe(pageA, '/login');

@@ -171,7 +171,7 @@ function TopBar() {
               </>
             )}
           </nav>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+          <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             Single-owner archive
           </span>
         </div>
@@ -208,7 +208,7 @@ function TopBar() {
                 onClick={() => setMenuOpen(false)}
                 className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
               >
-                <span className="font-mono text-[10px] text-ink-muted">01</span>
+                <span className="font-mono text-xs text-ink-muted">01</span>
                 Drops
               </Link>
               {user && (
@@ -218,7 +218,7 @@ function TopBar() {
                     onClick={() => setMenuOpen(false)}
                     className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
                   >
-                    <span className="font-mono text-[10px] text-ink-muted">02</span>
+                    <span className="font-mono text-xs text-ink-muted">02</span>
                     My Claims
                   </Link>
                   <Link
@@ -226,7 +226,7 @@ function TopBar() {
                     onClick={() => setMenuOpen(false)}
                     className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
                   >
-                    <span className="font-mono text-[10px] text-ink-muted">03</span>
+                    <span className="font-mono text-xs text-ink-muted">03</span>
                     My Components
                   </Link>
                   {user.role === 'ADMIN' && (
@@ -235,7 +235,7 @@ function TopBar() {
                       onClick={() => setMenuOpen(false)}
                       className="grid grid-cols-[44px_1fr] items-baseline border-b border-ink py-5 text-3xl font-semibold tracking-[-0.04em] text-ink"
                     >
-                      <span className="font-mono text-[10px] text-ink-muted">04</span>
+                      <span className="font-mono text-xs text-ink-muted">04</span>
                       Admin
                     </Link>
                   )}

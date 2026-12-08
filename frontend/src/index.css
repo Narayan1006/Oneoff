@@ -9,7 +9,7 @@
   --color-surface: #F7F1E8;
   --color-surface-elevated: #FFFCF7;
   --color-surface-muted: #EFE9DF;
-  --color-yellow-tint: #EAD6D3;
+  --color-accent-tint: #EAD6D3;
   --color-accent: #8F2638;
   --color-accent-hover: #6E1727;
   --color-accent-detail: #6E1727;
@@ -53,7 +53,7 @@ body {
 }
 
 ::selection {
-  background: var(--color-yellow-tint);
+  background: var(--color-accent-tint);
   color: var(--color-ink);
 }
 

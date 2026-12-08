@@ -67,7 +67,7 @@ export function MyComponentsPage({ client = apiClient }: MyComponentsPageProps) 
   return (
     <div className="space-y-8 pt-10">
       <div className="border-b border-ink pb-6">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
           Owned collection
         </p>
         <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-ink">My Components</h1>

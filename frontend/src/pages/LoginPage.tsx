@@ -20,15 +20,15 @@ export function AuthPreviewPanel() {
 
   return (
     <aside
-      className="relative hidden overflow-hidden bg-yellow-tint p-10 lg:flex lg:flex-col lg:justify-between"
+      className="relative hidden overflow-hidden bg-accent-tint p-10 lg:flex lg:flex-col lg:justify-between"
       aria-label="Featured drop preview"
     >
       <div className="flex items-start justify-between">
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+        <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
           Today’s live edition
         </span>
         {sample && (
-          <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-[10px] uppercase text-ink-muted">
+          <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 font-mono text-xs uppercase text-ink-muted">
             {sample.category}
           </span>
         )}
@@ -108,7 +108,7 @@ export function LoginPage() {
     <div className="grid min-h-[640px] border-b border-ink lg:grid-cols-[0.9fr_1.1fr]">
       <section className="flex items-center py-10 lg:border-r lg:border-ink lg:py-16 lg:pr-14">
         <div className="w-full max-w-[460px]">
-          <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted">
+          <p className="mb-4 font-mono text-xs uppercase tracking-[0.15em] text-ink-muted">
             Member access / 01
           </p>
           <h1 className="text-4xl font-semibold leading-[0.98] tracking-[-0.055em] text-ink sm:text-5xl">

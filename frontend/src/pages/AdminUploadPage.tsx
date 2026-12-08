@@ -146,7 +146,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
     <div className="mx-auto max-w-2xl space-y-6 pt-10">
       <div className="flex items-center justify-between border-b border-ink pb-6">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             Curator tools
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Upload Component</h1>

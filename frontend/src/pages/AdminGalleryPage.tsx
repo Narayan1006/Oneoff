@@ -19,7 +19,7 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
     <div className="mx-auto max-w-5xl space-y-6 pt-10">
       <div className="flex flex-col gap-4 border-b border-ink pb-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-muted">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             Curator tools
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">Admin Console</h1>
@@ -37,7 +37,7 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
           </Link>
           <Link
             to="/admin/schedule"
-            className="rounded-full border border-control-border bg-surface-elevated px-4 py-2 text-xs font-medium text-ink hover:bg-yellow-tint"
+            className="rounded-full border border-control-border bg-surface-elevated px-4 py-2 text-xs font-medium text-ink hover:bg-accent-tint"
           >
             Drop schedule
           </Link>
@@ -88,7 +88,7 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
                 {item.status === 'UPCOMING' && (
                   <Link
                     to="/admin/schedule"
-                    className="shrink-0 rounded-full border border-control-border bg-surface-elevated px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-yellow-tint"
+                    className="shrink-0 rounded-full border border-control-border bg-surface-elevated px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-accent-tint"
                   >
                     Manage schedule
                   </Link>

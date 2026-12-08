@@ -92,7 +92,7 @@ export function ComponentCard({
         <div className="flex flex-col justify-between border-x border-b border-ink bg-surface-elevated p-6 lg:col-span-4 lg:border-l-0 lg:border-t">
           <div>
             <div className="mb-8 flex items-center justify-between gap-3">
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+              <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
                 {item.category}
               </span>
               <StatusChip item={item} />
@@ -116,7 +116,7 @@ export function ComponentCard({
                 {item.tags.slice(0, 4).map((tag) => (
                   <li
                     key={tag}
-                    className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted"
+                    className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-xs uppercase tracking-[0.08em] text-ink-muted"
                   >
                     {tag}
                   </li>

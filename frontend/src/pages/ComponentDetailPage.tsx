@@ -168,14 +168,14 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
         <Link to="/" className="text-sm font-semibold text-ink hover:text-accent-detail">
           ← Back to drops
         </Link>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+        <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
           {item.category}
         </span>
       </div>
 
       <header className="grid gap-8 py-2 md:grid-cols-[1.5fr_0.5fr] md:items-end">
         <div>
-          <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+          <p className="mb-4 font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             {item.category} component / React + Tailwind
           </p>
           <h1 className="max-w-4xl text-4xl font-semibold leading-[0.95] tracking-[-0.055em] text-ink sm:text-6xl">
@@ -189,7 +189,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
               {item.tags.map((tag) => (
                 <li
                   key={tag}
-                  className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-muted"
+                  className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-xs uppercase tracking-[0.08em] text-ink-muted"
                 >
                   {tag}
                 </li>
@@ -211,15 +211,15 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
           </div>
           <div className="mt-0 grid border-x border-b border-ink bg-surface-elevated sm:grid-cols-3">
             <div className="border-b border-border p-4 sm:border-b-0 sm:border-r">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Category</span>
+              <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">Category</span>
               <p className="mt-1 text-sm font-semibold text-ink">{item.category}</p>
             </div>
             <div className="border-b border-border p-4 sm:border-b-0 sm:border-r">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">Preview</span>
+              <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">Preview</span>
               <p className="mt-1 text-sm font-semibold text-ink">Watermarked 4:3</p>
             </div>
             <div className="p-4">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted">License</span>
+              <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">License</span>
               <p className="mt-1 text-sm font-semibold text-ink">Single owner</p>
             </div>
           </div>
@@ -230,7 +230,7 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
 
         <aside className="order-first lg:order-none lg:col-span-4">
           <div className="mb-4 flex items-center justify-between border-b border-ink pb-3">
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">Current state</span>
+            <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">Current state</span>
           </div>
           <div className="space-y-4 rounded-[20px] border border-border bg-surface-elevated p-6">
             <div className="text-sm font-medium text-ink">

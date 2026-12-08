@@ -101,7 +101,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
       <section aria-labelledby="feed-heading" className="space-y-6">
         <div className="grid gap-8 md:grid-cols-[1.45fr_0.55fr] md:items-end">
           <div>
-            <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted">
+            <p className="mb-4 font-mono text-xs uppercase tracking-[0.16em] text-ink-muted">
               The component bulletin
             </p>
             <h1 id="feed-heading" className="max-w-4xl text-5xl font-semibold leading-[0.94] tracking-[-0.065em] text-ink sm:text-7xl">
@@ -119,7 +119,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
         </div>
 
         <div className="grid gap-4 border-y border-ink py-4 md:grid-cols-[64px_1fr]">
-          <span className="pt-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+          <span className="pt-2.5 font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
             Index
           </span>
           <div className="space-y-3">
@@ -218,7 +218,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
                     Live now
                   </h2>
                 </div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
                   {liveNow.length} available
                 </span>
               </div>
@@ -246,7 +246,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
           {visibleUpcoming.length > 0 && (
             <section
               aria-labelledby="section-upcoming"
-              className="-mx-5 border-y border-ink bg-yellow-tint px-5 py-10 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10 md:py-12"
+              className="-mx-5 border-y border-ink bg-accent-tint px-5 py-10 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10 md:py-12"
             >
               <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-baseline gap-3">
@@ -289,7 +289,7 @@ export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
           {acquired.length > 0 && (
             <section aria-labelledby="section-acquired" className="grid gap-8 pt-4 lg:grid-cols-[0.42fr_1fr]">
               <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+                <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
                   Permanent record
                 </p>
                 <div className="mt-3 flex items-baseline gap-3">
