@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { Link } from 'react-router-dom';
 import { ApiError, apiClient, type ApiClient } from '../api/client';
 import { mapApiError } from '../api/errors';
-import { istInputToUtcIso } from '../api/serverTime';
+import { formatIstAndLocal, istInputToUtcIso } from '../api/serverTime';
 import type { ComponentCategory, ComponentSummary } from '../api/types';
 import { NotAllowedView } from '../components/AdminRoute';
+import { useToast } from '../components/toastContext';
 
 const MAX_CLIENT_BYTES = 5 * 1024 * 1024;
 const CATEGORIES: ComponentCategory[] = ['card', 'navbar', 'hero', 'form', 'footer', 'other'];
@@ -27,18 +28,32 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [created, setCreated] = useState<ComponentSummary | null>(null);
+  const [existingTitles, setExistingTitles] = useState<string[]>([]);
+  const { showToast } = useToast();
 
   const errorRef = useRef<HTMLDivElement | null>(null);
+  const zipInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
     mountedRef.current = true;
+    const ctrl = new AbortController();
+    client
+      .listComponents({ size: 50, signal: ctrl.signal })
+      .then((page) => {
+        if (mountedRef.current && Array.isArray(page?.content)) {
+          setExistingTitles(page.content.map((c) => c.title.trim().toLowerCase()));
+        }
+      })
+      .catch(() => {});
     return () => {
       mountedRef.current = false;
+      ctrl.abort();
       abortRef.current?.abort();
     };
-  }, []);
+  }, [client]);
 
   useEffect(() => {
     return () => {
@@ -67,8 +82,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
     }
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function submitUpload(addAnother: boolean) {
     if (submitting) return;
     setErrorMsg(null);
     setCreated(null);
@@ -125,6 +139,20 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
       );
       if (!mountedRef.current) return;
       setCreated(result);
+      setExistingTitles((prev) => [...prev, result.title.trim().toLowerCase()]);
+      showToast({ kind: 'success', message: `Uploaded "${result.title}".` });
+      if (addAnother) {
+        setTitle('');
+        setDescription('');
+        setTagsRaw('');
+        setDropAtIst('');
+        setZipFile(null);
+        setImageFile(null);
+        if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+        setPreviewObjectUrl(null);
+        if (zipInputRef.current) zipInputRef.current.value = '';
+        if (imageInputRef.current) imageInputRef.current.value = '';
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       if (!mountedRef.current) return;
@@ -132,11 +160,23 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
         setForbidden(true);
         return;
       }
-      setErrorMsg(mapApiError(err).message);
+      const msg = mapApiError(err).message;
+      setErrorMsg(msg);
+      showToast({ kind: 'error', message: msg });
     } finally {
       if (mountedRef.current) setSubmitting(false);
     }
   }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void submitUpload(false);
+  }
+
+  const normalizedTitle = title.trim().toLowerCase();
+  const hasDuplicateTitle = normalizedTitle.length > 0 && existingTitles.includes(normalizedTitle);
+  const convertedDropUtc = dropAtIst ? istInputToUtcIso(dropAtIst) : null;
+  const convertedPreview = convertedDropUtc ? formatIstAndLocal(convertedDropUtc) : null;
 
   if (forbidden) {
     return <NotAllowedView />;
@@ -184,6 +224,11 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
             onChange={(e) => setTitle(e.target.value)}
             className="mt-1 w-full rounded-lg border border-control-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
           />
+          {hasDuplicateTitle && (
+            <p role="status" className="mt-1.5 text-xs font-medium text-warning">
+              Warning: A component named &ldquo;{title.trim()}&rdquo; already exists in the gallery.
+            </p>
+          )}
         </div>
 
         <div>
@@ -245,6 +290,11 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
             onChange={(e) => setDropAtIst(e.target.value)}
             className="mt-1 w-full rounded-lg border border-control-border bg-surface px-3 py-2 text-sm text-ink"
           />
+          {convertedPreview && (
+            <p className="mt-1.5 font-mono text-xs text-ink-muted">
+              Local: {convertedPreview.local} · UTC: {convertedDropUtc}
+            </p>
+          )}
         </div>
 
         <div>
@@ -252,6 +302,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
             Source Archive (.zip, max 5 MB)
           </label>
           <input
+            ref={zipInputRef}
             id="up-zip"
             type="file"
             accept=".zip,application/zip"
@@ -265,6 +316,7 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
             Screenshot (.png or .jpg, max 5 MB)
           </label>
           <input
+            ref={imageInputRef}
             id="up-image"
             type="file"
             accept="image/png,image/jpeg,.png,.jpg,.jpeg"
@@ -278,13 +330,23 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
           )}
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
-        >
-          {submitting ? 'Uploading…' : 'Upload component'}
-        </button>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex-1 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+          >
+            {submitting ? 'Uploading…' : 'Upload component'}
+          </button>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void submitUpload(true)}
+            className="rounded-full border border-control-border bg-surface-elevated px-4 py-2.5 text-sm font-medium text-ink hover:bg-accent-tint disabled:opacity-50"
+          >
+            Save and add another
+          </button>
+        </div>
       </form>
 
       {created && (

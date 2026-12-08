@@ -107,6 +107,23 @@ public class Component {
         this.dropAt = dropAt;
     }
 
+    public void updateMetadata(String title, String description, String[] tags, ComponentCategory category) {
+        this.title = title;
+        this.description = description;
+        this.tags = tags;
+        this.category = category;
+    }
+
+    public void replaceSourceZip(String sourceZipPath, String sourceSha256) {
+        this.sourceZipPath = sourceZipPath;
+        this.sourceSha256 = sourceSha256;
+    }
+
+    public void replacePreviewImages(String previewPath, String originalImagePath) {
+        this.previewPath = previewPath;
+        this.originalImagePath = originalImagePath;
+    }
+
     public void markHeld() {
         this.status = ComponentStatus.HELD;
     }

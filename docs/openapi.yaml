@@ -65,6 +65,38 @@ paths:
         '401': { description: Unauthorized }
         '403': { description: Forbidden (ADMIN only) }
         '413': { description: Payload too large }
+  /api/admin/components/{id}:
+    patch:
+      summary: Edit metadata (title, description, tags, category) on an UPCOMING or AVAILABLE component with no claims
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Updated component }
+        '400': { description: Invalid metadata }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden (ADMIN only) }
+        '404': { description: Component not found }
+        '409': { description: Component is ACQUIRED, HELD, or has claim history }
+    delete:
+      summary: Delete an UPCOMING or unclaimed AVAILABLE component and remove its storage files
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Deleted }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden (ADMIN only) }
+        '404': { description: Component not found }
+        '409': { description: Component is ACQUIRED, HELD, or has claim history }
+  /api/admin/components/{id}/files:
+    put:
+      summary: Replace source zip and/or screenshot image on an UPCOMING component
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Updated component with reprocessed preview/hash }
+        '400': { description: Invalid or missing zip/image }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden (ADMIN only) }
+        '404': { description: Component not found }
+        '409': { description: Component is not UPCOMING or has claim history }
+        '413': { description: Payload too large }
   /api/admin/components/{id}/schedule:
     put:
       summary: Schedule or reschedule an UPCOMING component's UTC dropAt

@@ -205,14 +205,42 @@ try {
   await pageAdmin.getByText(uniqueTitle).waitFor();
   console.log(`Admin upload verified in gallery: ${uniqueTitle}`);
 
-  // Schedule page
+  // Fix a typo via Edit
+  const rowCard = pageAdmin.locator('article').filter({ hasText: uniqueTitle });
+  await rowCard.getByRole('button', { name: 'Edit' }).click();
+  const fixedTitle = `${uniqueTitle} Fixed`;
+  await rowCard.getByLabel('Title').fill(fixedTitle);
+  await rowCard.getByRole('button', { name: 'Save changes' }).click();
+  await pageAdmin.getByText(fixedTitle).waitFor();
+  console.log(`Admin edit verified: ${fixedTitle}`);
+
+  // Replace preview image
+  const fixedCard = pageAdmin.locator('article').filter({ hasText: fixedTitle });
+  await fixedCard.getByRole('button', { name: 'Replace files' }).click();
+  await fixedCard.getByLabel(/Replacement Screenshot/i).setInputFiles(pngPath);
+  await fixedCard.locator('form button[type="submit"]').click();
+  await pageAdmin.getByText(/Replaced component files/i).waitFor();
+  console.log('Admin replace files verified');
+
+  // Schedule page + 14-day calendar
   await pageAdmin.getByRole('link', { name: 'Drop schedule' }).click();
   await pageAdmin.waitForURL(`${BASE_URL}/admin/schedule`);
+  await pageAdmin.getByRole('region', { name: /Next 14 days drop calendar/i }).waitFor();
   await captureBothViewports(pageAdmin, 'admin-schedule');
   await runAxe(pageAdmin, '/admin/schedule');
   await pageAdmin.getByRole('button', { name: /Auto-assign unscheduled/i }).click();
   await pageAdmin.getByRole('button', { name: /Confirm auto-assign/i }).click();
   await pageAdmin.getByText(/Auto-assigned/i).waitFor();
+  console.log('Admin schedule auto-assign verified');
+
+  // Return to gallery and delete the test component
+  await pageAdmin.getByRole('link', { name: /Admin console/i }).click();
+  await pageAdmin.waitForURL(`${BASE_URL}/admin`);
+  const delCard = pageAdmin.locator('article').filter({ hasText: fixedTitle });
+  await delCard.getByRole('button', { name: 'Delete' }).click();
+  await delCard.getByRole('button', { name: 'Confirm delete' }).click();
+  await pageAdmin.getByText(fixedTitle).waitFor({ state: 'detached' });
+  console.log('Admin delete verified');
   console.log('Admin schedule auto-assign verified');
 
   // Capture signed-out Feed & Upcoming/Live component detail states

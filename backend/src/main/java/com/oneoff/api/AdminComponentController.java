@@ -18,6 +18,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -37,6 +39,13 @@ public class AdminComponentController {
         @Size(max = 20) List<@NotBlank @Size(max = 32) String> tags,
         @NotNull ComponentCategory category,
         Instant dropAt
+    ) {}
+
+    public record EditMetadataRequest(
+        @NotBlank @Size(max = 160) String title,
+        @NotBlank @Size(max = 5000) String description,
+        @Size(max = 20) List<@NotBlank @Size(max = 32) String> tags,
+        @NotNull ComponentCategory category
     ) {}
 
     public record ScheduleRequest(@NotNull Instant dropAt) {}
@@ -65,19 +74,68 @@ public class AdminComponentController {
             metadata.dropAt(),
             zipFile,
             imageFile,
-            admin.id()
+            admin.id(),
+            admin.username()
         );
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ComponentPublicResponse.from(created, clock.instant()));
+    }
+
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ComponentPublicResponse editMetadata(
+        @PathVariable UUID id,
+        @Valid @RequestBody EditMetadataRequest request,
+        @AuthenticationPrincipal AuthenticatedUser admin
+    ) {
+        Component updated = componentService.updateComponentMetadata(
+            id,
+            request.title(),
+            request.description(),
+            request.tags(),
+            request.category(),
+            admin.id(),
+            admin.username()
+        );
+        return ComponentPublicResponse.from(updated, clock.instant());
+    }
+
+    @PutMapping(value = "/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public ComponentPublicResponse replaceFiles(
+        @PathVariable UUID id,
+        @RequestPart(value = "zip", required = false) MultipartFile zipFile,
+        @RequestPart(value = "image", required = false) MultipartFile imageFile,
+        @AuthenticationPrincipal AuthenticatedUser admin
+    ) {
+        Component updated = componentService.replaceComponentFiles(
+            id,
+            zipFile,
+            imageFile,
+            admin.id(),
+            admin.username()
+        );
+        return ComponentPublicResponse.from(updated, clock.instant());
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> delete(
+        @PathVariable UUID id,
+        @AuthenticationPrincipal AuthenticatedUser admin
+    ) {
+        componentService.deleteComponent(id, admin.id(), admin.username());
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/{id}/schedule")
     @PreAuthorize("hasRole('ADMIN')")
     public ComponentPublicResponse schedule(
         @PathVariable UUID id,
-        @Valid @RequestBody ScheduleRequest request
+        @Valid @RequestBody ScheduleRequest request,
+        @AuthenticationPrincipal AuthenticatedUser admin
     ) {
-        Component updated = componentService.scheduleComponent(id, request.dropAt());
+        Component updated = componentService.scheduleComponent(id, request.dropAt(), admin.id(), admin.username());
         return ComponentPublicResponse.from(updated, clock.instant());
     }
 }

@@ -235,4 +235,170 @@ describe('Step 4: Admin console UI, IST conversion & guards', () => {
     unmount();
     expect(capturedAbort?.aborted).toBe(true);
   });
+
+  it('admin gallery supports inline edit, replace files, and in-page delete confirmation', async () => {
+    const user = userEvent.setup();
+    const methodCalls: string[] = [];
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      methodCalls.push(`${method} ${url}`);
+      if (url.startsWith('/api/components') && method === 'GET') {
+        return jsonResponse({
+          content: [
+            {
+              id: 'up-1',
+              title: 'Draft Card',
+              description: 'Initial desc',
+              tags: ['card'],
+              category: 'card',
+              status: 'UPCOMING',
+              dropAt: null,
+              countdownSeconds: null,
+              acquiredBy: null,
+              previewUrl: '/api/components/up-1/preview',
+              createdAt: '2026-12-08T09:00:00Z',
+            },
+          ],
+          page: 0,
+          size: 50,
+          totalElements: 1,
+          totalPages: 1,
+        });
+      }
+      if (url === '/api/admin/components/up-1' && method === 'PATCH') {
+        return jsonResponse({
+          id: 'up-1',
+          title: 'Updated Card',
+          description: 'Initial desc',
+          tags: ['card'],
+          category: 'card',
+          status: 'UPCOMING',
+          dropAt: null,
+          countdownSeconds: null,
+          acquiredBy: null,
+          previewUrl: '/api/components/up-1/preview',
+          createdAt: '2026-12-08T09:00:00Z',
+        });
+      }
+      if (url === '/api/admin/components/up-1/files' && method === 'PUT') {
+        return jsonResponse({
+          id: 'up-1',
+          title: 'Updated Card',
+          description: 'Initial desc',
+          tags: ['card'],
+          category: 'card',
+          status: 'UPCOMING',
+          dropAt: null,
+          countdownSeconds: null,
+          acquiredBy: null,
+          previewUrl: '/api/components/up-1/preview',
+          createdAt: '2026-12-08T09:00:00Z',
+        });
+      }
+      if (url === '/api/admin/components/up-1' && method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const client = new ApiClient('', storeWithToken(), fetchMock);
+    render(
+      <MemoryRouter>
+        <AdminGalleryPage client={client} />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Draft Card')).toBeInTheDocument();
+
+    // Edit
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const titleInput = screen.getByLabelText('Title');
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Updated Card');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(methodCalls).toContain('PATCH /api/admin/components/up-1'));
+
+    // Replace files
+    await user.click(screen.getByRole('button', { name: 'Replace files' }));
+    const imgInput = screen.getByLabelText(/Replacement Screenshot/i);
+    await user.upload(imgInput, new File(['png'], 'new.png', { type: 'image/png' }));
+    const replaceForm = screen.getByRole('form', { name: /Replace files for/i });
+    await user.click(replaceForm.querySelector('button[type="submit"]')!);
+    await waitFor(() => expect(methodCalls).toContain('PUT /api/admin/components/up-1/files'));
+
+    // Delete (in-page confirmation)
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    await waitFor(() => expect(methodCalls).toContain('DELETE /api/admin/components/up-1'));
+  });
+
+  it('upload page shows duplicate-title warning, local/UTC drop preview, and Save and add another resets form', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mock-preview'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url.startsWith('/api/components')) {
+        return jsonResponse({
+          content: [{ id: '1', title: 'Existing Navbar', description: 'd', tags: [], category: 'navbar', status: 'AVAILABLE', dropAt: null, countdownSeconds: null, acquiredBy: null, previewUrl: '/p', createdAt: '2026-12-08T00:00:00Z' }],
+          page: 0,
+          size: 50,
+          totalElements: 1,
+          totalPages: 1,
+        });
+      }
+      if (url === '/api/admin/components' && init?.method === 'POST') {
+        return jsonResponse({
+          id: 'new-1',
+          title: 'Existing Navbar',
+          description: 'd',
+          tags: [],
+          category: 'card',
+          status: 'UPCOMING',
+          dropAt: null,
+          countdownSeconds: null,
+          acquiredBy: null,
+          previewUrl: '/api/components/new-1/preview',
+          createdAt: '2026-12-08T10:00:00Z',
+        }, 201);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const client = new ApiClient('', storeWithToken(), fetchMock);
+    render(
+      <MemoryRouter>
+        <AdminUploadPage client={client} />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText(/^Title/i), 'Existing Navbar');
+    expect(await screen.findByText(/already exists in the gallery/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Description/i), 'Desc');
+    await user.upload(screen.getByLabelText(/Source Archive/i), new File(['zip'], 'a.zip', { type: 'application/zip' }));
+    await user.upload(screen.getByLabelText(/Screenshot/i), new File(['png'], 'a.png', { type: 'image/png' }));
+
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    expect(await screen.findByText(/Component uploaded/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Title/i)).toHaveValue('');
+  });
+
+  it('schedule page renders 14-day drop calendar highlighting empty days', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse([]));
+    const client = new ApiClient('', storeWithToken(), fetchMock);
+    render(
+      <MemoryRouter>
+        <AdminSchedulePage client={client} />
+      </MemoryRouter>,
+    );
+
+    const cal = await screen.findByRole('region', { name: /Next 14 days drop calendar/i });
+    const emptyDays = cal.querySelectorAll('[data-empty-day="true"]');
+    expect(emptyDays.length).toBe(14);
+  });
 });

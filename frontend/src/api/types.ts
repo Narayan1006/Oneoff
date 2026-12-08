@@ -103,6 +103,13 @@ export interface UploadMetadataRequest {
   dropAt: string | null;
 }
 
+export interface EditMetadataRequest {
+  title: string;
+  description: string;
+  tags: string[];
+  category: ComponentCategory;
+}
+
 export interface ApiErrorBody {
   code: string;
   message: string;

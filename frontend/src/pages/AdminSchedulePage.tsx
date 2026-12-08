@@ -4,7 +4,50 @@ import { ApiError, apiClient, type ApiClient } from '../api/client';
 import { mapApiError } from '../api/errors';
 import { formatIstAndLocal, istInputToUtcIso, utcIsoToIstInput } from '../api/serverTime';
 import { NotAllowedView } from '../components/AdminRoute';
+import type { ComponentSummary } from '../api/types';
 import { useAbortableQuery } from '../hooks/useAbortableQuery';
+
+function buildNext14DaysCalendar(schedule: ComponentSummary[]): Array<{
+  dateKey: string;
+  label: string;
+  items: ComponentSummary[];
+}> {
+  const byIstDate = new Map<string, ComponentSummary[]>();
+  for (const item of schedule) {
+    if (!item.dropAt) continue;
+    const istKey = utcIsoToIstInput(item.dropAt).slice(0, 10);
+    if (!istKey) continue;
+    const existing = byIstDate.get(istKey) ?? [];
+    existing.push(item);
+    byIstDate.set(istKey, existing);
+  }
+
+  const days: Array<{ dateKey: string; label: string; items: ComponentSummary[] }> = [];
+  const baseMs = Date.now();
+  const istFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const labelFmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  for (let i = 0; i < 14; i++) {
+    const d = new Date(baseMs + i * 86_400_000);
+    const dateKey = istFmt.format(d);
+    days.push({
+      dateKey,
+      label: labelFmt.format(d),
+      items: byIstDate.get(dateKey) ?? [],
+    });
+  }
+  return days;
+}
 
 interface AdminSchedulePageProps {
   client?: ApiClient;
@@ -177,7 +220,36 @@ export function AdminSchedulePage({ client = apiClient }: AdminSchedulePageProps
       )}
 
       {!isLoading && !error && schedule && (
-        <ul className="space-y-3">
+        <>
+          <section aria-label="Next 14 days drop calendar" className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-base font-semibold text-ink">Next 14 days (IST)</h2>
+              <span className="font-mono text-xs text-ink-muted">Highlighted days have no drop scheduled</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+              {buildNext14DaysCalendar(schedule).map((day) => {
+                const isEmpty = day.items.length === 0;
+                return (
+                  <div
+                    key={day.dateKey}
+                    data-empty-day={isEmpty ? 'true' : 'false'}
+                    className={`rounded-xl border p-3 text-xs ${
+                      isEmpty
+                        ? 'border-warning/60 bg-warning-bg text-ink'
+                        : 'border-ink bg-surface-elevated text-ink'
+                    }`}
+                  >
+                    <p className="font-mono font-semibold">{day.label}</p>
+                    <p className={`mt-1 ${isEmpty ? 'font-medium text-warning' : 'text-ink-muted'}`}>
+                      {isEmpty ? 'No drops scheduled' : `${day.items.length} scheduled`}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <ul className="space-y-3">
           {schedule.map((item) => {
             const times = formatIstAndLocal(item.dropAt);
             const currentVal = inputs[item.id] ?? utcIsoToIstInput(item.dropAt);
@@ -219,6 +291,7 @@ export function AdminSchedulePage({ client = apiClient }: AdminSchedulePageProps
             );
           })}
         </ul>
+        </>
       )}
     </div>
   );

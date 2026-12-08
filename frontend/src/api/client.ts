@@ -14,6 +14,7 @@ import type {
   RegisterRequest,
   TokenResponse,
   UploadMetadataRequest,
+  EditMetadataRequest,
 } from './types';
 
 export class ApiError extends Error {
@@ -380,6 +381,41 @@ export class ApiClient {
     return this.request<ComponentSummary>('/api/admin/components', {
       method: 'POST',
       body: form,
+      signal,
+    });
+  }
+
+  editComponentMetadata(
+    id: string,
+    metadata: EditMetadataRequest,
+    signal?: AbortSignal,
+  ): Promise<ComponentSummary> {
+    return this.request<ComponentSummary>(`/api/admin/components/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(metadata),
+      signal,
+    });
+  }
+
+  replaceComponentFiles(
+    id: string,
+    zipFile: File | null,
+    imageFile: File | null,
+    signal?: AbortSignal,
+  ): Promise<ComponentSummary> {
+    const form = new FormData();
+    if (zipFile) form.append('zip', zipFile);
+    if (imageFile) form.append('image', imageFile);
+    return this.request<ComponentSummary>(`/api/admin/components/${encodeURIComponent(id)}/files`, {
+      method: 'PUT',
+      body: form,
+      signal,
+    });
+  }
+
+  deleteComponent(id: string, signal?: AbortSignal): Promise<void> {
+    return this.request<void>(`/api/admin/components/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
       signal,
     });
   }

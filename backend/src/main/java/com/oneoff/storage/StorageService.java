@@ -48,6 +48,24 @@ public class StorageService {
         return Files.readAllBytes(target);
     }
 
+    public boolean deletePrivateFile(String key) {
+        if (key == null || key.isBlank()) return false;
+        try {
+            return Files.deleteIfExists(resolveSafe(privateRoot, key));
+        } catch (IOException | IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    public boolean deletePublicPreview(String key) {
+        if (key == null || key.isBlank()) return false;
+        try {
+            return Files.deleteIfExists(resolveSafe(publicPreviewRoot, key));
+        } catch (IOException | IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
     public Path resolveSafe(Path root, String relativeKey) {
         if (relativeKey == null || relativeKey.isBlank() || relativeKey.contains("..")
             || relativeKey.contains("/") || relativeKey.contains("\\")) {

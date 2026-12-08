@@ -1,11 +1,13 @@
 package com.oneoff.api;
 
 import com.oneoff.api.ComponentController.ComponentPublicResponse;
+import com.oneoff.security.AuthenticatedUser;
 import com.oneoff.service.ComponentService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,9 +36,9 @@ public class AdminScheduleController {
 
     @PostMapping("/auto-assign")
     @PreAuthorize("hasRole('ADMIN')")
-    public List<ComponentPublicResponse> autoAssign() {
+    public List<ComponentPublicResponse> autoAssign(@AuthenticationPrincipal AuthenticatedUser admin) {
         Instant now = clock.instant();
-        return componentService.autoAssignSchedule().stream()
+        return componentService.autoAssignSchedule(admin.id(), admin.username()).stream()
             .map(c -> ComponentPublicResponse.from(c, now))
             .toList();
     }

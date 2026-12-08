@@ -53,5 +53,7 @@ public interface ClaimRepository extends JpaRepository<Claim, UUID> {
 
     Optional<Claim> findByComponentIdAndState(UUID componentId, ClaimState state);
 
+    boolean existsByComponentId(UUID componentId);
+
     List<Claim> findByUserIdOrderByCreatedAtDesc(UUID userId);
 }
