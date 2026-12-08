@@ -10,8 +10,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.oneoff.domain.AdminAuditEvent;
 import com.oneoff.domain.Component;
+import com.oneoff.domain.Role;
+import com.oneoff.domain.User;
 import com.oneoff.repository.AdminAuditEventRepository;
 import com.oneoff.repository.ComponentRepository;
+import com.oneoff.repository.UserRepository;
+import com.oneoff.security.JwtService;
 import com.oneoff.storage.StorageService;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -31,10 +35,8 @@ import java.util.zip.ZipOutputStream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -46,23 +48,32 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AdminLifecycleIT extends AbstractIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private ComponentRepository componentRepository;
     @Autowired private AdminAuditEventRepository auditEventRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private JwtService jwtService;
     @Autowired private StorageService storageService;
 
-    @Value("${oneoff.admin.seed.email}")
-    private String adminEmail;
-    @Value("${oneoff.admin.seed.password}")
-    private String adminPassword;
+    private String adminToken() {
+        User admin = userRepository.findByEmail("admin@oneoff.local")
+            .orElseGet(() -> userRepository.save(new User(
+                UUID.randomUUID(),
+                "admin_it_" + System.nanoTime() + "@oneoff.local",
+                "admin_it_" + Math.abs(System.nanoTime() % 100000),
+                "$2a$10$dummyhashfortestingonly000000000000000000000000000000",
+                Role.ADMIN,
+                Instant.now()
+            )));
+        return jwtService.generateAccessToken(admin);
+    }
 
     @Test
     void patchReplaceDeleteRequireAdminRole() throws Exception {
-        String adminToken = login(adminEmail, adminPassword, "10.9.0.1");
+        String adminToken = adminToken();
         UUID id = uploadUpcoming(adminToken, "Guard Check");
 
         String memberEmail = "member_guard_" + System.nanoTime() + "@example.com";
@@ -101,7 +112,7 @@ class AdminLifecycleIT extends AbstractIntegrationTest {
 
     @Test
     void editReplaceFilesAndDeleteUpcomingWithAuditAndNoOrphans() throws Exception {
-        String adminToken = login(adminEmail, adminPassword, "10.9.0.3");
+        String adminToken = adminToken();
         UUID id = uploadUpcoming(adminToken, "Typo Titlw");
         Component before = componentRepository.findById(id).orElseThrow();
         String oldZip = before.getSourceZipPath();
@@ -165,7 +176,7 @@ class AdminLifecycleIT extends AbstractIntegrationTest {
 
     @Test
     void acquiredAndClaimedComponentsRejectEditReplaceAndDeleteWith409() throws Exception {
-        String adminToken = login(adminEmail, adminPassword, "10.9.0.4");
+        String adminToken = adminToken();
         UUID id = uploadUpcoming(adminToken, "Claimed Guard");
         Component c = componentRepository.findById(id).orElseThrow();
         c.markAvailable();
@@ -209,7 +220,7 @@ class AdminLifecycleIT extends AbstractIntegrationTest {
 
     @Test
     void parallelEditVsHoldProducesCleanOutcomeWithoutDeadlock() throws Exception {
-        String adminToken = login(adminEmail, adminPassword, "10.9.0.6");
+        String adminToken = adminToken();
         UUID id = uploadUpcoming(adminToken, "Race Component");
         Component c = componentRepository.findById(id).orElseThrow();
         c.markAvailable();
