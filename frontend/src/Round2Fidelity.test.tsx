@@ -10,6 +10,7 @@ import { ToastProvider } from './components/ToastProvider';
 import { useToast } from './components/toastContext';
 import { ComponentDetailPage } from './pages/ComponentDetailPage';
 import { DropFeedPage } from './pages/DropFeedPage';
+import { LoginPage } from './pages/LoginPage';
 import { MyClaimsPage } from './pages/MyClaimsPage';
 
 function jsonResponse(body: unknown, status = 200) {
@@ -349,4 +350,62 @@ describe('Round 2 Figma fidelity fixes', () => {
       }
     },
   );
+
+  it('LoginPage redirects ADMIN with no redirect target to /admin and MEMBER to /', async () => {
+    const user = userEvent.setup();
+    let currentRole: 'ADMIN' | 'MEMBER' = 'ADMIN';
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === '/api/auth/login') {
+        return jsonResponse({ accessToken: 'tok-login', tokenType: 'Bearer', expiresInSeconds: 900 });
+      }
+      if (url === '/api/me') {
+        return jsonResponse({ id: 'u1', handle: 'op', role: currentRole });
+      }
+      if (url === '/api/me/quota') {
+        return jsonResponse({ used: 0, limit: 3, nextSlotOpensAt: null, activeHold: null });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const store = createInMemoryTokenStore();
+    const client = new ApiClient('', store, fetchMock);
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider client={client} tokenStore={store}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/admin" element={<div>Admin Landing</div>} />
+            <Route path="/" element={<div>Feed Landing</div>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText(/Email/i), 'admin@oneoff.local');
+    await user.type(screen.getByLabelText(/Password/i), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Admin Landing')).toBeInTheDocument();
+    unmount();
+
+    currentRole = 'MEMBER';
+    const store2 = createInMemoryTokenStore();
+    const client2 = new ApiClient('', store2, fetchMock);
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider client={client2} tokenStore={store2}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/admin" element={<div>Admin Landing</div>} />
+            <Route path="/" element={<div>Feed Landing</div>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText(/Email/i), 'member@example.com');
+    await user.type(screen.getByLabelText(/Password/i), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Feed Landing')).toBeInTheDocument();
+  });
 });

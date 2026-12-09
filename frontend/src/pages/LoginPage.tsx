@@ -87,8 +87,14 @@ export function LoginPage() {
     }
     setSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      navigate(redirectTo, { replace: true });
+      const loggedInUser = await login({ email: email.trim(), password });
+      const hasExplicitRedirect = Boolean(safeQueryRedirect || fromState);
+      const destination = hasExplicitRedirect
+        ? redirectTo
+        : loggedInUser.role === 'ADMIN'
+          ? '/admin'
+          : '/';
+      navigate(destination, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         if ((err.status === 429 || err.status === 503) && err.retryAfterSeconds) {

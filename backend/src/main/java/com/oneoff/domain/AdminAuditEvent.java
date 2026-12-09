@@ -21,7 +21,10 @@ public class AdminAuditEvent {
         REPLACE_FILES,
         SCHEDULE,
         AUTO_ASSIGN,
-        DELETE
+        DELETE,
+        PROMOTE_ADMIN,
+        DEMOTE_ADMIN,
+        ROTATE_ADMIN_PASSWORD
     }
 
     @Id

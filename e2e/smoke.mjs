@@ -164,7 +164,7 @@ try {
 
   // 7. User A places hold -> ActiveHoldBanner appears -> run axe with banner visible
   await pageA.getByRole('button', { name: /Hold component/i }).click();
-  await pageA.getByText(/Active hold/i).waitFor();
+  await pageA.getByLabel('Active hold banner').waitFor();
   await runAxe(pageA, '/components/:id (with ActiveHoldBanner)');
 
   // 8. User B tries to hold same component -> COMPONENT_UNAVAILABLE

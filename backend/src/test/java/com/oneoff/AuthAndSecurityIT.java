@@ -11,9 +11,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.oneoff.api.AuthController;
+import com.oneoff.domain.AdminAuditEvent;
+import com.oneoff.domain.Role;
+import com.oneoff.domain.User;
+import com.oneoff.repository.AdminAuditEventRepository;
 import com.oneoff.repository.RefreshTokenRepository;
+import com.oneoff.repository.UserRepository;
 import com.oneoff.security.JwtService;
 import com.oneoff.service.AuthService;
+import com.oneoff.service.OperatorService;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
@@ -55,6 +62,15 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
 
     @Autowired
     private AuthService authService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private AdminAuditEventRepository adminAuditEventRepository;
+
+    @Autowired
+    private OperatorService operatorService;
 
     @Value("${oneoff.security.jwt-secret}")
     private String jwtSecret;
@@ -446,5 +462,133 @@ class AuthAndSecurityIT extends AbstractIntegrationTest {
             }
         }
         throw new AssertionError("Missing oneoff_refresh cookie in Set-Cookie: " + header);
+    }
+
+    @Test
+    void registrationNeverGrantsAdminAndProtectsAdminAccount() throws Exception {
+        // (c) Seeded admin exists before API accepts registrations
+        User seededAdmin = userRepository.findByEmailIgnoreCase(adminEmail).orElseThrow();
+        assertThat(seededAdmin.getRole()).isEqualTo(Role.ADMIN);
+
+        // Baseline duplicate email message for comparison
+        String dupEmail = "dup_" + UUID.randomUUID() + "@example.com";
+        registerMember(dupEmail, "dup_" + UUID.randomUUID().toString().substring(0, 8), "StrongPassword123!", "10.0.9.1");
+        MvcResult genericDupRes = mockMvc.perform(post("/api/auth/register")
+                .with(remoteAddr("10.0.9.2"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"handle\":\"dup2_%s\",\"password\":\"StrongPassword123!\"}".formatted(
+                    dupEmail, UUID.randomUUID().toString().substring(0, 6))))
+            .andExpect(status().isConflict())
+            .andReturn();
+        String genericDupMsg = objectMapper.readTree(genericDupRes.getResponse().getContentAsString()).get("message").asText();
+
+        // (a) Registering with configured ADMIN_EMAIL (exact and uppercase) returns same 409 generic message;
+        // surrounding spaces fail @Email validation (400) before reaching registration.
+        for (String variant : new String[] { adminEmail, adminEmail.toUpperCase() }) {
+            MvcResult res = mockMvc.perform(post("/api/auth/register")
+                    .with(remoteAddr("10.0.9.3"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"handle\":\"adm_try_%s\",\"password\":\"StrongPassword123!\",\"role\":\"ADMIN\"}"
+                        .formatted(variant, UUID.randomUUID().toString().substring(0, 6))))
+                .andExpect(status().isConflict())
+                .andReturn();
+            assertThat(objectMapper.readTree(res.getResponse().getContentAsString()).get("message").asText())
+                .isEqualTo(genericDupMsg);
+        }
+        mockMvc.perform(post("/api/auth/register")
+                .with(remoteAddr("10.0.9.3"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"  %s  \",\"handle\":\"adm_sp_%s\",\"password\":\"StrongPassword123!\",\"role\":\"ADMIN\"}"
+                    .formatted(adminEmail, UUID.randomUUID().toString().substring(0, 6))))
+            .andExpect(status().isBadRequest());
+
+        // Plus-addressing variant is a separate MEMBER user, never ADMIN (even with role=ADMIN in payload)
+        int atIdx = adminEmail.indexOf('@');
+        String plusEmail = adminEmail.substring(0, atIdx) + "+test" + adminEmail.substring(atIdx);
+        String plusHandle = "plus_" + UUID.randomUUID().toString().substring(0, 8);
+        MvcResult plusRes = mockMvc.perform(post("/api/auth/register")
+                .with(remoteAddr("10.0.9.4"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"handle\":\"%s\",\"password\":\"StrongPassword123!\",\"role\":\"ADMIN\"}"
+                    .formatted(plusEmail, plusHandle)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String plusToken = objectMapper.readTree(plusRes.getResponse().getContentAsString()).get("accessToken").asText();
+        mockMvc.perform(get("/api/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + plusToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("MEMBER"));
+        mockMvc.perform(get("/api/admin/schedule").header(HttpHeaders.AUTHORIZATION, "Bearer " + plusToken))
+            .andExpect(status().isForbidden());
+
+        // (d) Registering with the admin's handle is rejected (409), and a MEMBER with an admin-like handle gets 403
+        mockMvc.perform(post("/api/auth/register")
+                .with(remoteAddr("10.0.9.5"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"handle\":\"%s\",\"password\":\"StrongPassword123!\"}"
+                    .formatted("imp_" + UUID.randomUUID() + "@example.com", seededAdmin.getHandle())))
+            .andExpect(status().isConflict());
+
+        String memEmail = "impostor_" + UUID.randomUUID() + "@example.com";
+        registerMember(memEmail, "admin_" + UUID.randomUUID().toString().substring(0, 6), "StrongPassword123!", "10.0.9.6");
+        String memToken = loginUser(memEmail, "StrongPassword123!", "10.0.9.7").get("accessToken").asText();
+        mockMvc.perform(get("/api/admin/schedule").header(HttpHeaders.AUTHORIZATION, "Bearer " + memToken))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void operatorServicePromotesDemotesRotatesPasswordAndRevokesRefreshTokens() throws Exception {
+        String email = "op_" + UUID.randomUUID() + "@example.com";
+        String handle = "op_" + UUID.randomUUID().toString().substring(0, 8);
+        String initialPw = "InitialPass123!";
+        String rotatedPw = "RotatedPass456!";
+
+        registerMember(email, handle, initialPw, "10.0.10.1");
+        MvcResult firstLogin = loginResult(email, initialPw, "10.0.10.2");
+        String firstAccess = objectMapper.readTree(firstLogin.getResponse().getContentAsString()).get("accessToken").asText();
+        String firstRefresh = extractRefreshCookieValue(firstLogin);
+
+        mockMvc.perform(get("/api/admin/schedule").header(HttpHeaders.AUTHORIZATION, "Bearer " + firstAccess))
+            .andExpect(status().isForbidden());
+
+        // Promote to ADMIN -> revokes refresh tokens + records PROMOTE_ADMIN audit event
+        operatorService.promoteToAdmin(email);
+        mockMvc.perform(post("/api/auth/refresh")
+                .header(AuthController.CSRF_HEADER, "1")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie(AuthController.REFRESH_COOKIE_NAME, firstRefresh)))
+            .andExpect(status().isUnauthorized());
+
+        MvcResult adminLogin = loginResult(email, initialPw, "10.0.10.3");
+        String adminAccess = objectMapper.readTree(adminLogin.getResponse().getContentAsString()).get("accessToken").asText();
+        String adminRefresh = extractRefreshCookieValue(adminLogin);
+        mockMvc.perform(get("/api/admin/schedule").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminAccess))
+            .andExpect(status().isOk());
+        assertThat(adminAuditEventRepository.findAll())
+            .anyMatch(e -> e.getAction() == AdminAuditEvent.Action.PROMOTE_ADMIN);
+
+        // Rotate password -> revokes refresh tokens + rejects old password + records ROTATE_ADMIN_PASSWORD
+        operatorService.rotatePassword(email, rotatedPw);
+        mockMvc.perform(post("/api/auth/refresh")
+                .header(AuthController.CSRF_HEADER, "1")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .cookie(new jakarta.servlet.http.Cookie(AuthController.REFRESH_COOKIE_NAME, adminRefresh)))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/login")
+                .with(remoteAddr("10.0.10.4"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, initialPw)))
+            .andExpect(status().isUnauthorized());
+        loginResult(email, rotatedPw, "10.0.10.5");
+        assertThat(adminAuditEventRepository.findAll())
+            .anyMatch(e -> e.getAction() == AdminAuditEvent.Action.ROTATE_ADMIN_PASSWORD);
+
+        // Demote to MEMBER -> revokes refresh tokens + 403 on admin endpoints + records DEMOTE_ADMIN
+        operatorService.demoteToMember(email);
+        MvcResult demotedLogin = loginResult(email, rotatedPw, "10.0.10.6");
+        String demotedAccess = objectMapper.readTree(demotedLogin.getResponse().getContentAsString()).get("accessToken").asText();
+        mockMvc.perform(get("/api/admin/schedule").header(HttpHeaders.AUTHORIZATION, "Bearer " + demotedAccess))
+            .andExpect(status().isForbidden());
+        assertThat(adminAuditEventRepository.findAll())
+            .anyMatch(e -> e.getAction() == AdminAuditEvent.Action.DEMOTE_ADMIN);
     }
 }

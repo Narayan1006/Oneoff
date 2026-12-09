@@ -53,5 +53,7 @@ public class User {
     public String getHandle() { return handle; }
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
+    public void setRole(Role role) { this.role = role; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public Instant getCreatedAt() { return createdAt; }
 }

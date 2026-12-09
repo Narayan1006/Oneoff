@@ -32,3 +32,39 @@ This guide covers the daily publishing workflow for curators using `/admin`, `/a
 - **Swap zip or screenshot (`Replace files`)**: Available for `UPCOMING` components only. Click **Replace files** to upload a new `.zip` and/or `.png`/`.jpg`; the server re-runs full validation, regenerates the watermarked preview, recomputes SHA-256, and removes superseded files.
 - **Unpublish a mistake (`Delete`)**: Allowed for `UPCOMING` components, and for `AVAILABLE` components **only if no claims exist at all**. Click **Delete** -> **Confirm delete** in-page. Storage files are removed and an audit row is retained in `admin_audit_events`.
 - **Immutability**: `HELD`, claimed, and `ACQUIRED` components are locked and return `409 Conflict` on edit, file replacement, or delete.
+
+## 5. Admin Seeding & Operator Role / Password Management
+
+### How `AdminSeedConfig` behaves (`backend/src/main/java/com/oneoff/config/AdminSeedConfig.java` lines 48–66)
+- **Startup order**: `AdminSeedConfig` implements `ApplicationRunner`, so the initial `ADMIN` row is seeded before the application finishes startup and accepts HTTP registrations.
+- **Changing `ADMIN_EMAIL`**: Line 53 checks `userRepository.existsByEmailIgnoreCase(adminEmail)`. If `ADMIN_EMAIL` differs from an existing admin in the database, `existsByEmailIgnoreCase` returns `false`, so a **second `ADMIN` account** is created while the old admin remains untouched.
+- **Changing `ADMIN_PASSWORD`**: If an account with `ADMIN_EMAIL` already exists, `AdminSeedConfig.run` returns immediately at line 54—it **does not** overwrite the existing admin's `password_hash`.
+- **Pre-existing `MEMBER` with `ADMIN_EMAIL`**: If a normal `MEMBER` already exists with `ADMIN_EMAIL`, `existsByEmailIgnoreCase` returns `true` and `AdminSeedConfig.run` returns at line 54 without promoting or modifying that account.
+
+### Role Claims & Stale Tokens
+- `JwtService.generateAccessToken` (`JwtService.java` lines 47–58) embeds `role` in the signed access JWT, and `JwtAuthenticationFilter` (`JwtAuthenticationFilter.java` lines 41–45) builds authorities from that JWT claim rather than querying the database per request.
+- When an operator promotes/demotes a user or rotates a password, `OperatorService` revokes all active rows in `refresh_tokens` for that user. Existing access tokens remain valid until their short TTL expires (`900s` / 15 min by default), while any refresh attempt fails with `401 Unauthorized` (and new logins/refreshes always read the current `role` from the `users` table).
+
+### Operator Procedure (Promote, Demote, Rotate Password)
+Use the server-side `OperatorCommandRunner` (`--spring.main.web-application-type=none --spring.task.scheduling.enabled=false`) so passwords are hashed with the exact `Argon2PasswordEncoder(16, 32, 1, 19456, 2)` bean, all active refresh tokens are revoked, and an audit row is written to `admin_audit_events` (`PROMOTE_ADMIN`, `DEMOTE_ADMIN`, `ROTATE_ADMIN_PASSWORD`):
+
+```bash
+# Promote an existing registered user to ADMIN
+docker compose run --rm --no-deps \
+  -e ONEOFF_OP_ACTION=promote \
+  -e ONEOFF_OP_EMAIL="user@example.com" \
+  backend --spring.main.web-application-type=none --spring.task.scheduling.enabled=false
+
+# Demote an ADMIN back to MEMBER
+docker compose run --rm --no-deps \
+  -e ONEOFF_OP_ACTION=demote \
+  -e ONEOFF_OP_EMAIL="user@example.com" \
+  backend --spring.main.web-application-type=none --spring.task.scheduling.enabled=false
+
+# Rotate an admin (or user) password (minimum 12 chars)
+docker compose run --rm --no-deps \
+  -e ONEOFF_OP_ACTION=rotate-password \
+  -e ONEOFF_OP_EMAIL="admin@oneoff.local" \
+  -e ONEOFF_OP_PASSWORD="<new-strong-password>" \
+  backend --spring.main.web-application-type=none --spring.task.scheduling.enabled=false
+```

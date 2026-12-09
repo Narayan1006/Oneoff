@@ -178,7 +178,7 @@ try {
 
   // Hold component -> compare Held-by-you detail & Hold Bar at 390, 768, 1280, 1600 real viewports!
   await appPage.getByRole('button', { name: /Hold component/i }).click();
-  await appPage.getByText(/Active hold/i).waitFor();
+  await appPage.getByLabel('Active hold banner').waitFor();
   await figmaPage.getByRole('button', { name: 'Hold flow', exact: true }).click();
   await figmaPage.waitForTimeout(250);
   const fHeld1280 = await figmaPage.screenshot({ fullPage: true });
@@ -229,7 +229,7 @@ try {
   await adminPage.getByLabel(/Email/i).fill(ADMIN_EMAIL);
   await adminPage.getByLabel(/Password/i).fill(ADMIN_PASSWORD);
   await adminPage.getByRole('button', { name: 'Sign in' }).click();
-  await adminPage.waitForURL(`${APP_URL}/`);
+  await adminPage.waitForURL(`${APP_URL}/admin`);
   await spaNavigate(adminPage, '/admin/upload');
   await figmaPage.getByRole('button', { name: 'Admin', exact: true }).click();
   await figmaPage.waitForTimeout(250);

@@ -113,7 +113,22 @@ sudo usermod -aG docker deploy
    sed -i 's/^ADMIN_SEED_ENABLED=true/ADMIN_SEED_ENABLED=false/' .env.prod
    docker compose --env-file .env.prod -f docker-compose.prod.yml up -d backend
    ```
-2. **How to rotate the admin password later**: Update `ADMIN_PASSWORD` in `.env.prod`, temporarily set `ADMIN_SEED_ENABLED=true`, restart `backend` (`up -d backend`) or update the bcrypt/Argon2id hash in PostgreSQL via `AdminSeedConfig`/SQL, then set `ADMIN_SEED_ENABLED=false` again. Note: `AdminSeedConfig` only creates the admin if `username` does not exist; to rotate an existing admin's password, delete or update `password_hash` via `docker exec` or an admin password-reset migration.
+2. **How to rotate the admin password or promote/demote an admin later**: `AdminSeedConfig` (`AdminSeedConfig.java` lines 53–55) is a first-boot seeder only—changing `ADMIN_PASSWORD` or `ADMIN_EMAIL` in `.env.prod` does **not** update an existing user's password or role (and a different `ADMIN_EMAIL` creates a second `ADMIN` while leaving the first intact). Instead, use the one-shot server-side `OperatorCommandRunner` (which uses `Argon2PasswordEncoder`, revokes all active refresh tokens, and records an `admin_audit_events` row):
+   ```bash
+   # Rotate admin password (minimum 12 chars)
+   docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps \
+     -e ONEOFF_OP_ACTION=rotate-password \
+     -e ONEOFF_OP_EMAIL="admin@yourdomain.com" \
+     -e ONEOFF_OP_PASSWORD="<new-strong-password>" \
+     backend --spring.main.web-application-type=none --spring.task.scheduling.enabled=false
+
+   # Promote or demote a user (ONEOFF_OP_ACTION=promote | demote)
+   docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps \
+     -e ONEOFF_OP_ACTION=promote \
+     -e ONEOFF_OP_EMAIL="user@yourdomain.com" \
+     backend --spring.main.web-application-type=none --spring.task.scheduling.enabled=false
+   ```
+   Existing access tokens remain valid until their short TTL expires (`900s` default); all refresh tokens for the user are revoked immediately.
 
 ---
 

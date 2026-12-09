@@ -171,12 +171,10 @@ try {
   await pageAdmin.getByLabel(/Email/i).fill(ADMIN_EMAIL);
   await pageAdmin.getByLabel(/Password/i).fill(ADMIN_PASSWORD);
   await pageAdmin.getByRole('button', { name: 'Sign in' }).click();
-  await pageAdmin.waitForURL(`${BASE_URL}/`);
+  await pageAdmin.waitForURL(`${BASE_URL}/admin`);
 
   // Verify Admin link is visible in header for admin
   await pageAdmin.getByRole('link', { name: 'Admin' }).waitFor();
-  await pageAdmin.getByRole('link', { name: 'Admin' }).click();
-  await pageAdmin.waitForURL(`${BASE_URL}/admin`);
   await captureBothViewports(pageAdmin, 'admin-gallery');
   await runAxe(pageAdmin, '/admin');
 
@@ -342,11 +340,20 @@ try {
   const pageA = await ctxA.newPage();
   attachNetworkAudit(pageA);
 
+  const memberEmail = `audit_a_${Date.now()}@example.com`;
   await pageA.goto(`${BASE_URL}/register`, { waitUntil: 'load' });
-  await pageA.getByLabel(/Email/i).fill(`audit_a_${Date.now()}@example.com`);
+  await pageA.getByLabel(/Email/i).fill(memberEmail);
   await pageA.getByLabel(/Handle/i).fill(`audita_${String(Date.now()).slice(-5)}`);
   await pageA.getByLabel(/Password/i).fill('StrongPassword123!');
   await pageA.getByRole('button', { name: /Create account/i }).click();
+  await pageA.waitForURL(`${BASE_URL}/`);
+
+  // Sign out and sign back in via /login with no redirect -> MEMBER must land on feed (/)
+  await pageA.getByRole('button', { name: /Sign out/i }).click();
+  await pageA.goto(`${BASE_URL}/login`, { waitUntil: 'load' });
+  await pageA.getByLabel(/Email/i).fill(memberEmail);
+  await pageA.getByLabel(/Password/i).fill('StrongPassword123!');
+  await pageA.getByRole('button', { name: 'Sign in' }).click();
   await pageA.waitForURL(`${BASE_URL}/`);
 
   const adminLinksCount = await pageA.getByRole('link', { name: 'Admin' }).count();
@@ -367,7 +374,7 @@ try {
 
     // Hold it
     await pageA.getByRole('button', { name: /Hold component/i }).click();
-    await pageA.getByText(/Active hold/i).waitFor();
+    await pageA.getByLabel('Active hold banner').waitFor();
     await captureBothViewports(pageA, 'detail-held-by-me');
     await runAxe(pageA, '/components/:id (held by me)');
 
