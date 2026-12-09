@@ -4,6 +4,7 @@ import { apiClient, type ApiClient } from '../api/client';
 import { mapApiError } from '../api/errors';
 import { formatIstAndLocal } from '../api/serverTime';
 import type { ComponentCategory, ComponentSummary } from '../api/types';
+import { AdminPreviewImage } from '../components/AdminPreviewImage';
 import { AdminTabs } from '../components/AdminTabs';
 import { OutageRetryState } from '../components/OutageRetryState';
 import { useToast } from '../components/toastContext';
@@ -44,9 +45,9 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
     setActionError(null);
     setEditingId(item.id);
     setEditTitle(item.title);
-    setEditDesc(item.description);
+    setEditDesc(item.description ?? '');
     setEditCategory(item.category);
-    setEditTags(item.tags.join(', '));
+    setEditTags((item.tags ?? []).join(', '));
   }
 
   function startReplace(item: ComponentSummary) {
@@ -190,23 +191,32 @@ export function AdminGalleryPage({ client = apiClient }: AdminGalleryPageProps) 
                 className="space-y-4 rounded-xl border border-ink bg-surface-elevated p-4"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-xs text-ink">
-                        {item.status}
-                      </span>
-                      <Link to={`/components/${item.id}`} className="font-semibold text-ink hover:underline">
-                        {item.title}
-                      </Link>
-                      <span className="font-mono text-xs text-ink-muted">{item.category}</span>
+                  <div className="flex items-center gap-3">
+                    <div className="aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-surface">
+                      <AdminPreviewImage
+                        client={client}
+                        componentId={item.id}
+                        alt={`${item.title} admin preview`}
+                      />
                     </div>
-                    <p className="text-xs text-ink-muted">
-                      {item.status === 'ACQUIRED'
-                        ? `Acquired by @${item.acquiredBy ?? 'owner'} (read-only)`
-                        : item.status === 'HELD'
-                          ? 'Held by a member (read-only)'
-                          : `Drop: ${times.ist} (${times.local} local)`}
-                    </p>
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-xs text-ink">
+                          {item.status}
+                        </span>
+                        <Link to={`/components/${item.id}`} className="font-semibold text-ink hover:underline">
+                          {item.title}
+                        </Link>
+                        <span className="font-mono text-xs text-ink-muted">{item.category}</span>
+                      </div>
+                      <p className="text-xs text-ink-muted">
+                        {item.status === 'ACQUIRED'
+                          ? `Acquired by @${item.acquiredBy ?? 'owner'} (read-only)`
+                          : item.status === 'HELD'
+                            ? 'Held by a member (read-only)'
+                            : `Drop: ${times.ist} (${times.local} local)`}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">

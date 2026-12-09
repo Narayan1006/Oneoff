@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -250,7 +250,7 @@ describe('Round 2 Figma fidelity fixes', () => {
     expect(screen.queryByText('Drop scheduled.')).not.toBeInTheDocument();
   });
 
-  it('DropFeedPage formats local drop time in mocked Asia/Kolkata timezone and respects showUpcomingPreviews toggle', async () => {
+  it('DropFeedPage formats local drop time in mocked Asia/Kolkata timezone and hides previews for UPCOMING rows', async () => {
     const RealDateTimeFormat = Intl.DateTimeFormat;
     vi.spyOn(Intl, 'DateTimeFormat').mockImplementation((...args) => {
       const fmt = new RealDateTimeFormat(...args);
@@ -265,6 +265,9 @@ describe('Round 2 Figma fidelity fixes', () => {
         id: 'soon-1',
         title: 'Upcoming One',
         status: 'UPCOMING',
+        description: null,
+        tags: null,
+        previewUrl: null,
         dropAt: '2026-12-09T12:30:00Z', // 18:00 IST
         countdownSeconds: 3600,
       }),
@@ -287,30 +290,54 @@ describe('Round 2 Figma fidelity fixes', () => {
       timeZone: 'Asia/Kolkata',
     });
 
-    const { rerender } = render(
+    render(
       <MemoryRouter initialEntries={['/']}>
         <AuthProvider client={client} tokenStore={store}>
-          <DropFeedPage client={client} showUpcomingPreviews={false} />
+          <DropFeedPage client={client} />
         </AuthProvider>
       </MemoryRouter>,
     );
 
     expect(await screen.findByText('Upcoming One')).toBeInTheDocument();
     expect(screen.getByText(new RegExp(expectedTime.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeInTheDocument();
-    // Default showUpcomingPreviews=false uses numbered row, not preview image
-    expect(screen.queryByAltText('Upcoming One watermarked preview')).not.toBeInTheDocument();
+    expect(screen.queryByAltText(/Upcoming One/i)).not.toBeInTheDocument();
+  });
 
-    rerender(
-      <MemoryRouter initialEntries={['/']}>
+  it('ComponentDetailPage hides preview, description, tags, and Hold button for UPCOMING items', async () => {
+    const upcomingComp = makeSummary({
+      id: 'comp-up-detail',
+      title: 'Hidden Upcoming Hero',
+      status: 'UPCOMING',
+      description: null,
+      tags: null,
+      previewUrl: null,
+      dropAt: new Date(Date.now() + 3600_000).toISOString(),
+      countdownSeconds: 3600,
+    });
+
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === '/api/components/comp-up-detail') return jsonResponse(upcomingComp);
+      return jsonResponse({}, 404);
+    });
+
+    const store = createInMemoryTokenStore();
+    const client = new ApiClient('', store, fetchMock);
+
+    render(
+      <MemoryRouter initialEntries={['/components/comp-up-detail']}>
         <AuthProvider client={client} tokenStore={store}>
-          <DropFeedPage client={client} showUpcomingPreviews={true} />
+          <Routes>
+            <Route path="/components/:id" element={<ComponentDetailPage client={client} />} />
+          </Routes>
         </AuthProvider>
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByAltText('Upcoming One watermarked preview')).toBeInTheDocument();
-    });
+    expect(await screen.findByRole('heading', { name: 'Hidden Upcoming Hero' })).toBeInTheDocument();
+    expect(screen.getAllByText(/The preview appears when the drop goes live\./i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hold/i })).not.toBeInTheDocument();
   });
 
   it.each([3, 4, 5, 8])(

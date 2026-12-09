@@ -240,18 +240,26 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
           </h1>
         </div>
         <div className="border-l border-ink pl-5">
-          <p className="text-sm leading-6 text-ink-muted">{item.description}</p>
-          {item.tags.length > 0 && (
-            <ul className="mt-4 flex flex-wrap gap-2" aria-label="Component tags">
-              {item.tags.map((tag) => (
-                <li
-                  key={tag}
-                  className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-xs uppercase tracking-[0.08em] text-ink-muted"
-                >
-                  {tag}
-                </li>
-              ))}
-            </ul>
+          {item.status === 'UPCOMING' ? (
+            <p className="text-sm leading-6 text-ink-muted">
+              The preview appears when the drop goes live.
+            </p>
+          ) : (
+            <>
+              {item.description && <p className="text-sm leading-6 text-ink-muted">{item.description}</p>}
+              {item.tags && item.tags.length > 0 && (
+                <ul className="mt-4 flex flex-wrap gap-2" aria-label="Component tags">
+                  {item.tags.map((tag) => (
+                    <li
+                      key={tag}
+                      className="rounded-full border border-border bg-surface-elevated px-2.5 py-1 font-mono text-xs uppercase tracking-[0.08em] text-ink-muted"
+                    >
+                      {tag}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </div>
       </header>
@@ -260,11 +268,27 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
         <div className="relative lg:col-span-8">
           <span className="absolute -left-3 -top-3 hidden h-20 w-20 bg-accent lg:block" aria-hidden="true" />
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated">
-            <img
-              src={client.getPreviewUrl(item.previewUrl)}
-              alt={`${item.title} watermarked preview`}
-              className="h-full w-full object-cover"
-            />
+            {item.status === 'UPCOMING' ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-accent-tint px-6 text-center">
+                <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
+                  Dropping soon
+                </span>
+                <Countdown
+                  targetIso={item.dropAt}
+                  onReachZero={handleReachZero}
+                  className="font-mono text-4xl font-semibold tabular-nums text-ink sm:text-5xl"
+                />
+                <p className="max-w-sm text-sm text-ink-muted">
+                  The preview appears when the drop goes live.
+                </p>
+              </div>
+            ) : (
+              <img
+                src={item.previewUrl ? client.getPreviewUrl(item.previewUrl) : ''}
+                alt={`${item.title} watermarked preview`}
+                className="h-full w-full object-cover"
+              />
+            )}
           </div>
           <div className="mt-0 grid border-x border-b border-ink bg-surface-elevated sm:grid-cols-3">
             <div className="border-b border-border p-4 sm:border-b-0 sm:border-r">
@@ -425,17 +449,13 @@ export function ComponentDetailPage({ client = apiClient }: ComponentDetailPageP
                   </div>
                 )}
               </div>
-            ) : (
+            ) : item.status === 'UPCOMING' ? null : (
               <button
                 type="button"
                 disabled
                 className="w-full cursor-not-allowed rounded-full border border-border bg-surface-muted px-5 py-3 text-sm font-medium text-ink-muted opacity-75"
               >
-                {item.status === 'UPCOMING'
-                  ? 'Not yet live'
-                  : item.status === 'ACQUIRED'
-                    ? 'Already acquired'
-                    : 'Unavailable'}
+                {item.status === 'ACQUIRED' ? 'Already acquired' : 'Unavailable'}
               </button>
             )}
 

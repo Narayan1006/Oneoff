@@ -55,7 +55,7 @@ export function ComponentCard({
           <Link to={`/components/${item.id}`} className="shrink-0">
             <div className="aspect-[4/3] w-24 overflow-hidden rounded-[12px] border border-border bg-surface-elevated">
               <img
-                src={previewBaseResolver(item.previewUrl)}
+                src={item.previewUrl ? previewBaseResolver(item.previewUrl) : ''}
                 alt={`${item.title} watermarked preview`}
                 loading="lazy"
                 className="h-full w-full object-cover"
@@ -82,7 +82,7 @@ export function ComponentCard({
         <Link to={`/components/${item.id}`} className="block lg:col-span-8">
           <div className="aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated transition-[transform,box-shadow] duration-200 motion-reduce:transition-none group-hover:-translate-y-0.5 group-hover:shadow-[var(--shadow-soft)]">
             <img
-              src={previewBaseResolver(item.previewUrl)}
+              src={item.previewUrl ? previewBaseResolver(item.previewUrl) : ''}
               alt={`${item.title} watermarked preview`}
               className="h-full w-full object-cover"
             />
@@ -111,7 +111,7 @@ export function ComponentCard({
           </div>
 
           <div className="mt-8">
-            {item.tags.length > 0 && (
+            {item.tags && item.tags.length > 0 && (
               <ul className="flex flex-wrap gap-2" aria-label="Component tags">
                 {item.tags.slice(0, 4).map((tag) => (
                   <li
@@ -142,7 +142,7 @@ export function ComponentCard({
       <Link to={`/components/${item.id}`} className="block">
         <div className="aspect-[4/3] w-full overflow-hidden rounded-[20px] border border-border bg-surface-elevated transition-[transform,border-color] duration-200 motion-reduce:transition-none group-hover:-translate-y-0.5 group-hover:border-ink/25">
           <img
-            src={previewBaseResolver(item.previewUrl)}
+            src={item.previewUrl ? previewBaseResolver(item.previewUrl) : ''}
             alt={`${item.title} watermarked preview`}
             loading="lazy"
             className="h-full w-full object-cover"
@@ -171,7 +171,7 @@ export function ComponentCard({
           )}
         </div>
 
-        {item.tags.length > 0 && (
+        {item.tags && item.tags.length > 0 && (
           <ul className="mt-auto flex flex-wrap gap-1.5 pt-1" aria-label="Component tags">
             {item.tags.slice(0, 4).map((tag) => (
               <li

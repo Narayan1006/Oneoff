@@ -97,6 +97,15 @@ paths:
         '404': { description: Component not found }
         '409': { description: Component is not UPCOMING or has claim history }
         '413': { description: Payload too large }
+  /api/admin/components/{id}/preview:
+    get:
+      summary: Stream processed watermarked JPEG preview for ADMIN (including UPCOMING components, Cache-Control no-store)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Watermarked JPEG image }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden (ADMIN only) }
+        '404': { description: Component not found }
   /api/admin/components/{id}/schedule:
     put:
       summary: Schedule or reschedule an UPCOMING component's UTC dropAt
@@ -136,10 +145,10 @@ paths:
         '404': { description: Not found }
   /api/components/{id}/preview:
     get:
-      summary: Stream processed watermarked JPEG preview
+      summary: Stream processed watermarked JPEG preview (returns 404 for non-admins while effective status is UPCOMING, Cache-Control no-store)
       responses:
         '200': { description: Watermarked JPEG image }
-        '404': { description: Not found }
+        '404': { description: Not found (or UPCOMING for non-admins) }
   /api/components/{id}/holds:
     post:
       summary: Place a 10-minute HELD claim on an AVAILABLE component
@@ -244,18 +253,18 @@ components:
         role: { type: string }
     ComponentSummary:
       type: object
-      required: [id, title, description, tags, category, status, dropAt, countdownSeconds, acquiredBy, previewUrl, createdAt]
+      required: [id, title, category, status, dropAt, countdownSeconds, acquiredBy, createdAt]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
-        description: { type: string }
-        tags: { type: array, items: { type: string } }
+        description: { type: string, nullable: true }
+        tags: { type: array, nullable: true, items: { type: string } }
         category: { type: string }
         status: { type: string }
         dropAt: { type: string, nullable: true }
         countdownSeconds: { type: integer, nullable: true }
         acquiredBy: { type: string, nullable: true }
-        previewUrl: { type: string }
+        previewUrl: { type: string, nullable: true }
         createdAt: { type: string }
     ClaimResponse:
       type: object

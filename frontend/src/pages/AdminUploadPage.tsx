@@ -5,6 +5,7 @@ import { mapApiError } from '../api/errors';
 import { formatIstAndLocal, istInputToUtcIso } from '../api/serverTime';
 import type { ComponentCategory, ComponentSummary } from '../api/types';
 import { NotAllowedView } from '../components/AdminRoute';
+import { AdminPreviewImage } from '../components/AdminPreviewImage';
 import { AdminTabs } from '../components/AdminTabs';
 import { useToast } from '../components/toastContext';
 
@@ -447,10 +448,10 @@ export function AdminUploadPage({ client = apiClient }: AdminUploadPageProps) {
           <p className="text-sm font-semibold text-success">Component uploaded ({created.status})</p>
           <p className="text-base font-semibold text-ink">{created.title}</p>
           <div className="aspect-[4/3] w-64 overflow-hidden rounded-lg border border-border bg-surface">
-            <img
-              src={client.getPreviewUrl(created.previewUrl)}
+            <AdminPreviewImage
+              client={client}
+              componentId={created.id}
               alt={`${created.title} processed preview`}
-              className="h-full w-full object-cover"
             />
           </div>
           <Link to={`/components/${created.id}`} className="inline-block text-xs font-medium text-ink underline">

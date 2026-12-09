@@ -317,14 +317,14 @@ describe('Step 2: Public drop feed, countdown, and component detail page', () =>
         await Promise.resolve();
       });
 
-      expect(screen.getByRole('button', { name: /Not yet live/i })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: /Hold component/i })).not.toBeInTheDocument();
 
       // Advance past dropAt (2s) -> Countdown hits zero -> refetch 2 (still UPCOMING)
       await act(async () => {
         vi.advanceTimersByTime(2500);
         await Promise.resolve();
       });
-      expect(screen.getByRole('button', { name: /Not yet live/i })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: /Hold component/i })).not.toBeInTheDocument();
 
       // Advance past 1.5s backoff -> refetch 3 (server now says AVAILABLE)
       await act(async () => {

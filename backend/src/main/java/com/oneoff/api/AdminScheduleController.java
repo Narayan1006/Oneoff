@@ -30,7 +30,7 @@ public class AdminScheduleController {
     public List<ComponentPublicResponse> getSchedule() {
         Instant now = clock.instant();
         return componentService.getUpcomingSchedule().stream()
-            .map(c -> ComponentPublicResponse.from(c, now))
+            .map(c -> ComponentPublicResponse.fromAdmin(c, now))
             .toList();
     }
 
@@ -39,7 +39,7 @@ public class AdminScheduleController {
     public List<ComponentPublicResponse> autoAssign(@AuthenticationPrincipal AuthenticatedUser admin) {
         Instant now = clock.instant();
         return componentService.autoAssignSchedule(admin.id(), admin.username()).stream()
-            .map(c -> ComponentPublicResponse.from(c, now))
+            .map(c -> ComponentPublicResponse.fromAdmin(c, now))
             .toList();
     }
 }

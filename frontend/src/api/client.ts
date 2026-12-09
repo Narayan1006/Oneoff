@@ -296,7 +296,7 @@ export class ApiClient {
     return this.request<ComponentPage>(
       `/api/components${qs ? `?${qs}` : ''}`,
       { signal: params.signal },
-      { skipAuth: true, retryOn401: false },
+      { skipAuth: !this.tokenStore.getAccessToken(), retryOn401: false },
     );
   }
 
@@ -304,7 +304,7 @@ export class ApiClient {
     return this.request<ComponentSummary>(
       `/api/components/${encodeURIComponent(id)}`,
       { signal },
-      { skipAuth: true, retryOn401: false },
+      { skipAuth: !this.tokenStore.getAccessToken(), retryOn401: false },
     );
   }
 

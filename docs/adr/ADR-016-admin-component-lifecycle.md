@@ -27,5 +27,9 @@ The admin console previously supported only initial upload (`POST /api/admin/com
    - Introduces `admin_audit_events(id, actor_user_id, actor_username, action, component_id, component_title, details, created_at)` without a foreign-key cascade to `components`, so audit rows survive `DELETE /api/admin/components/{id}`.
    - Records an audit row for `UPLOAD`, `EDIT_METADATA`, `REPLACE_FILES`, `SCHEDULE`, `AUTO_ASSIGN`, and `DELETE`.
 
+6. **Conservative Storage Reconciliation Sweep (`StorageReconciliationService`)**
+   - A crash between DB commit and `afterCommit` file deletion can leave orphan files in the private or public storage roots.
+   - `StorageReconciliationScheduler` runs periodically (`oneoff.storage.reconcile-interval-ms`, default `3600000` ms) and deletes only regular files in `privateRoot` (excluding `deliveries/`) and `publicPreviewRoot` that are **both** unreferenced by any `components` row **and** older than the grace period (`oneoff.storage.reconcile-grace-minutes`, default `60` minutes). Delivery files, referenced files, and fresh files are never touched.
+
 ## Status
-Accepted & Implementing.
+Accepted.

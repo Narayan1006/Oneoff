@@ -93,6 +93,16 @@ class ComponentUploadAndPreviewIT extends AbstractIntegrationTest {
     @Test
     void publicListAndDetailNeverLeakInternalPathsOrSha256() throws Exception {
         Component saved = uploadAsAdmin("Leak Check", "10.1.0.3");
+        // While UPCOMING, previewUrl/description/tags are omitted for non-admins
+        mockMvc.perform(get("/api/components/" + saved.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.previewUrl").doesNotExist())
+            .andExpect(jsonPath("$.description").doesNotExist())
+            .andExpect(jsonPath("$.tags").doesNotExist());
+
+        saved.markAvailable();
+        saved.scheduleDrop(java.time.Instant.now().minusSeconds(60));
+        componentRepository.save(saved);
 
         MvcResult detailRes = mockMvc.perform(get("/api/components/" + saved.getId()))
             .andExpect(status().isOk())
@@ -119,6 +129,13 @@ class ComponentUploadAndPreviewIT extends AbstractIntegrationTest {
     void previewEndpointNeverServesPrivateRootOrPathParameterAttack() throws Exception {
         byte[] origPng = validPngBytes(900, 450);
         Component saved = uploadAsAdminWithPng("Preview Check", origPng, "10.1.0.4");
+        // While UPCOMING, public preview endpoint returns 404
+        mockMvc.perform(get("/api/components/" + saved.getId() + "/preview"))
+            .andExpect(status().isNotFound());
+
+        saved.markAvailable();
+        saved.scheduleDrop(java.time.Instant.now().minusSeconds(60));
+        componentRepository.save(saved);
 
         byte[] previewBytes = mockMvc.perform(get("/api/components/" + saved.getId() + "/preview?path=../private/secret.zip"))
             .andExpect(status().isOk())

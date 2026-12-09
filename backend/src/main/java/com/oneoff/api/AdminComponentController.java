@@ -13,12 +13,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -78,7 +80,17 @@ public class AdminComponentController {
             admin.username()
         );
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ComponentPublicResponse.from(created, clock.instant()));
+            .body(ComponentPublicResponse.fromAdmin(created, clock.instant()));
+    }
+
+    @GetMapping("/{id}/preview")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<byte[]> adminPreview(@PathVariable UUID id) {
+        byte[] bytes = componentService.getPreviewBytes(id, true);
+        return ResponseEntity.ok()
+            .contentType(MediaType.IMAGE_JPEG)
+            .cacheControl(CacheControl.noStore())
+            .body(bytes);
     }
 
     @PatchMapping("/{id}")
@@ -97,7 +109,7 @@ public class AdminComponentController {
             admin.id(),
             admin.username()
         );
-        return ComponentPublicResponse.from(updated, clock.instant());
+        return ComponentPublicResponse.fromAdmin(updated, clock.instant());
     }
 
     @PutMapping(value = "/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -115,7 +127,7 @@ public class AdminComponentController {
             admin.id(),
             admin.username()
         );
-        return ComponentPublicResponse.from(updated, clock.instant());
+        return ComponentPublicResponse.fromAdmin(updated, clock.instant());
     }
 
     @DeleteMapping("/{id}")

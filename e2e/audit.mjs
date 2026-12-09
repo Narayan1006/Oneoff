@@ -265,6 +265,8 @@ try {
   await pageAdmin.getByRole('link', { name: /Admin console/i }).click();
   await pageAdmin.waitForURL(`${BASE_URL}/admin`);
   await pageAdmin.getByText(uniqueTitle).waitFor();
+  // Admin gallery must render the UPCOMING component preview via authorized object URL
+  await pageAdmin.locator(`img[alt="${uniqueTitle} admin preview"]`).waitFor();
   console.log(`Admin upload verified in gallery: ${uniqueTitle}`);
 
   // Fix a typo via Edit
@@ -328,10 +330,15 @@ try {
     await runAxe(pageAnon, '/components/:id (signed-out)');
   }
 
-  // Upcoming detail if present
+  // Upcoming detail if present: verify anonymous preview request is 404 and no <img> renders
   const upcomingHref = await pageAnon.locator('section[aria-labelledby="section-upcoming"] article a').first().getAttribute('href').catch(() => null);
   if (upcomingHref) {
+    const upcomingId = upcomingHref.split('/').pop();
+    const anonPreviewRes = await pageAnon.request.get(`${BASE_URL}/api/components/${upcomingId}/preview`);
+    assert.equal(anonPreviewRes.status(), 404, `Expected 404 for anonymous UPCOMING preview, got ${anonPreviewRes.status()}`);
     await pageAnon.goto(`${BASE_URL}${upcomingHref}`, { waitUntil: 'load' });
+    await pageAnon.getByText(/The preview appears when the drop goes live\./i).first().waitFor();
+    assert.equal(await pageAnon.locator('img').count(), 0, 'UPCOMING detail page must not render any <img>');
     await captureBothViewports(pageAnon, 'detail-soon');
   }
 

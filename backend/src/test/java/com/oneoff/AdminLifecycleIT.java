@@ -267,6 +267,140 @@ class AdminLifecycleIT extends AbstractIntegrationTest {
         assertThat(editStatus).isIn(200, 409);
     }
 
+    @Test
+    void heldAndClaimedHistoryComponentsRejectEditReplaceAndDeleteWith409() throws Exception {
+        String adminToken = adminToken();
+        UUID id = uploadUpcoming(adminToken, "Hold & History Guard");
+        Component c = componentRepository.findById(id).orElseThrow();
+        c.markAvailable();
+        c.scheduleDrop(Instant.now().minusSeconds(60));
+        componentRepository.save(c);
+
+        String memberEmail = "hist_" + System.nanoTime() + "@example.com";
+        register(memberEmail, "hist_" + Math.abs(System.nanoTime() % 100000), "StrongPassword123!", "10.9.0.8");
+        String memberToken = login(memberEmail, "StrongPassword123!", "10.9.0.8");
+
+        MvcResult holdRes = mockMvc.perform(post("/api/components/" + id + "/holds")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String claimId = objectMapper.readTree(holdRes.getResponse().getContentAsString()).get("id").asText();
+
+        // While HELD: PATCH, PUT /files, DELETE all return 409
+        mockMvc.perform(patch("/api/admin/components/" + id)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"Held Edit","description":"Blocked","tags":[],"category":"card"}
+                    """))
+            .andExpect(status().isConflict());
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/admin/components/" + id + "/files")
+                .file(new MockMultipartFile("image", "p.png", MediaType.IMAGE_PNG_VALUE, validPngBytes(400, 300, Color.BLUE)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isConflict());
+        mockMvc.perform(delete("/api/admin/components/" + id)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isConflict());
+
+        // Cancel hold -> component returns to AVAILABLE, but claim history still exists -> DELETE is 409
+        mockMvc.perform(delete("/api/claims/" + claimId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+            .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/admin/components/" + id)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void parallelDeleteVsHoldProducesCleanOutcomeWithoutDeadlock() throws Exception {
+        String adminToken = adminToken();
+        UUID id = uploadUpcoming(adminToken, "Delete Race");
+        Component c = componentRepository.findById(id).orElseThrow();
+        c.markAvailable();
+        c.scheduleDrop(Instant.now().minusSeconds(60));
+        componentRepository.save(c);
+
+        String memberEmail = "delrace_" + System.nanoTime() + "@example.com";
+        register(memberEmail, "delr_" + Math.abs(System.nanoTime() % 100000), "StrongPassword123!", "10.9.0.9");
+        String memberToken = login(memberEmail, "StrongPassword123!", "10.9.0.9");
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+
+        Future<Integer> deleteFuture = pool.submit(() -> {
+            ready.countDown();
+            go.await();
+            return mockMvc.perform(delete("/api/admin/components/" + id)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andReturn().getResponse().getStatus();
+        });
+
+        Future<Integer> holdFuture = pool.submit(() -> {
+            ready.countDown();
+            go.await();
+            return mockMvc.perform(post("/api/components/" + id + "/holds")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+                .andReturn().getResponse().getStatus();
+        });
+
+        ready.await();
+        go.countDown();
+
+        int deleteStatus = deleteFuture.get();
+        int holdStatus = holdFuture.get();
+        pool.shutdown();
+
+        // Exactly one winner: either DELETE (204) & Hold (404), or Hold (201) & DELETE (409)
+        boolean deleteWon = deleteStatus == 204 && holdStatus == 404;
+        boolean holdWon = deleteStatus == 409 && holdStatus == 201;
+        assertThat(deleteWon || holdWon)
+            .as("Expected (204, 404) or (409, 201), got delete=%s hold=%s", deleteStatus, holdStatus)
+            .isTrue();
+    }
+
+    @Test
+    void failedReplaceKeepsOldFilesAndLeavesNoOrphans() throws Exception {
+        String adminToken = adminToken();
+        UUID id = uploadUpcoming(adminToken, "Safe Replace");
+        Component before = componentRepository.findById(id).orElseThrow();
+        String oldZip = before.getSourceZipPath();
+        String oldOrig = before.getOriginalImagePath();
+        String oldPreview = before.getPreviewPath();
+
+        long privCountBefore;
+        long pubCountBefore;
+        try (var s1 = Files.list(storageService.getPrivateRoot()); var s2 = Files.list(storageService.getPublicPreviewRoot())) {
+            privCountBefore = s1.filter(Files::isRegularFile).count();
+            pubCountBefore = s2.filter(Files::isRegularFile).count();
+        }
+
+        // Invalid zip -> 400
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/admin/components/" + id + "/files")
+                .file(new MockMultipartFile("zip", "bad.zip", "application/zip", "not a zip".getBytes(StandardCharsets.UTF_8)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isBadRequest());
+
+        // Invalid image -> 400
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/admin/components/" + id + "/files")
+                .file(new MockMultipartFile("image", "bad.png", MediaType.IMAGE_PNG_VALUE, "not an image".getBytes(StandardCharsets.UTF_8)))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isBadRequest());
+
+        Component after = componentRepository.findById(id).orElseThrow();
+        assertThat(after.getSourceZipPath()).isEqualTo(oldZip);
+        assertThat(after.getOriginalImagePath()).isEqualTo(oldOrig);
+        assertThat(after.getPreviewPath()).isEqualTo(oldPreview);
+        assertThat(Files.exists(storageService.getPrivateRoot().resolve(oldZip))).isTrue();
+        assertThat(Files.exists(storageService.getPrivateRoot().resolve(oldOrig))).isTrue();
+        assertThat(Files.exists(storageService.getPublicPreviewRoot().resolve(oldPreview))).isTrue();
+
+        try (var s1 = Files.list(storageService.getPrivateRoot()); var s2 = Files.list(storageService.getPublicPreviewRoot())) {
+            assertThat(s1.filter(Files::isRegularFile).count()).isEqualTo(privCountBefore);
+            assertThat(s2.filter(Files::isRegularFile).count()).isEqualTo(pubCountBefore);
+        }
+    }
+
     private UUID uploadUpcoming(String adminToken, String title) throws Exception {
         String meta = objectMapper.writeValueAsString(java.util.Map.of(
             "title", title,

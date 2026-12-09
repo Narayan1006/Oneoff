@@ -37,7 +37,7 @@ export function AuthPreviewPanel() {
       <div className="mx-auto w-full max-w-[500px]">
         <div className="-rotate-2 overflow-hidden rounded-[20px] border border-border bg-surface-elevated shadow-[var(--shadow-soft)]">
           <div className="aspect-[4/3] w-full bg-surface">
-            {sample ? (
+            {sample && sample.previewUrl ? (
               <img
                 src={apiClient.getPreviewUrl(sample.previewUrl)}
                 alt={`${sample.title} watermarked preview`}

@@ -200,7 +200,15 @@ public class ComponentService {
 
     @Transactional(readOnly = true)
     public byte[] getPreviewBytes(UUID id) {
+        return getPreviewBytes(id, false);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] getPreviewBytes(UUID id, boolean isAdmin) {
         Component component = getComponent(id);
+        if (!isAdmin && component.effectiveStatus(clock.instant()) == ComponentStatus.UPCOMING) {
+            throw new ResourceNotFoundException("Preview not found.");
+        }
         try {
             return storageService.readPublicPreview(component.getPreviewPath());
         } catch (IOException | IllegalArgumentException ex) {

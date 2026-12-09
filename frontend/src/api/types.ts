@@ -39,20 +39,21 @@ export interface MeResponse {
 export interface ComponentSummary {
   id: string;
   title: string;
-  description: string;
-  tags: string[];
+  description?: string | null;
+  tags?: string[] | null;
   category: ComponentCategory;
   status: ComponentStatus;
   dropAt: string | null;
   countdownSeconds: number | null;
   acquiredBy: string | null;
-  previewUrl: string;
+  previewUrl?: string | null;
   createdAt: string;
 }
 
 export interface ComponentPage {
   content: ComponentSummary[];
-  page: number;
+  page?: number;
+  number?: number;
   size: number;
   totalElements: number;
   totalPages: number;

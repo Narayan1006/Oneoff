@@ -11,9 +11,15 @@ import com.oneoff.domain.Claim;
 import com.oneoff.domain.Component;
 import com.oneoff.domain.ComponentCategory;
 import com.oneoff.domain.ComponentStatus;
+import com.oneoff.repository.AdminAuditEventRepository;
 import com.oneoff.repository.ClaimRepository;
 import com.oneoff.repository.ComponentRepository;
+import com.oneoff.service.ComponentService;
 import com.oneoff.service.DropScheduler;
+import com.oneoff.storage.ImagePreviewProcessor;
+import com.oneoff.storage.StorageService;
+import com.oneoff.storage.ZipValidator;
+import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -65,6 +71,10 @@ class DropSchedulingIT extends AbstractIntegrationTest {
     @Autowired private ComponentRepository componentRepository;
     @Autowired private ClaimRepository claimRepository;
     @Autowired private DropScheduler dropScheduler;
+    @Autowired private StorageService storageService;
+    @Autowired private AdminAuditEventRepository auditEventRepository;
+    @Autowired private ZipValidator zipValidator;
+    @Autowired private ImagePreviewProcessor imagePreviewProcessor;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -375,6 +385,120 @@ class DropSchedulingIT extends AbstractIntegrationTest {
             .andExpect(status().isOk())
             .andReturn();
         assertThat(extractIds(res)).containsExactly(soonLive.getId(), alreadyLive.getId());
+    }
+
+    @Test
+    void upcomingPreviewAndMetadataAreRedactedForNonAdminsUntilExactDropAt() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        String previewKey = storageService.savePublicPreview(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}, ".jpg");
+        Component upcoming = componentRepository.save(new Component(
+            UUID.randomUUID(), "Secret Upcoming", "Secret description", new String[]{"secret"},
+            ComponentCategory.hero, ComponentStatus.UPCOMING, dropAt,
+            previewKey, "o.png", "z.zip", "sha", null, dropAt.minusSeconds(3600)
+        ));
+
+        // Before dropAt (1s for Postgres TIMESTAMPTZ list query, and 1ns for Java effectiveStatus detail/preview)
+        clock.setInstant(dropAt.minusSeconds(1));
+        mockMvc.perform(get("/api/components?status=UPCOMING"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0].title").value("Secret Upcoming"))
+            .andExpect(jsonPath("$.content[0].previewUrl").doesNotExist())
+            .andExpect(jsonPath("$.content[0].description").doesNotExist())
+            .andExpect(jsonPath("$.content[0].tags").doesNotExist());
+
+        clock.setInstant(dropAt.minusNanos(1));
+        mockMvc.perform(get("/api/components/" + upcoming.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.title").value("Secret Upcoming"))
+            .andExpect(jsonPath("$.status").value("UPCOMING"))
+            .andExpect(jsonPath("$.previewUrl").doesNotExist())
+            .andExpect(jsonPath("$.description").doesNotExist())
+            .andExpect(jsonPath("$.tags").doesNotExist());
+
+        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        // Member also gets 404 on public preview
+        String memberEmail = "red_" + UUID.randomUUID() + "@example.com";
+        mockMvc.perform(post("/api/auth/register")
+                .header("X-Forwarded-For", "10.8.8.1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"handle\":\"red_%s\",\"password\":\"StrongPassword123!\"}"
+                    .formatted(memberEmail, UUID.randomUUID().toString().substring(0, 6))))
+            .andExpect(status().isCreated());
+        MvcResult memLogin = mockMvc.perform(post("/api/auth/login")
+                .header("X-Forwarded-For", "10.8.8.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(memberEmail)))
+            .andExpect(status().isOk())
+            .andReturn();
+        String memberToken = objectMapper.readTree(memLogin.getResponse().getContentAsString()).get("accessToken").asText();
+
+        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+            .andExpect(status().isNotFound());
+
+        // Admin still sees full metadata + preview via /api/admin/components/{id}/preview
+        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                .header("X-Forwarded-For", "10.8.8.3")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(adminEmail, adminPassword)))
+            .andExpect(status().isOk())
+            .andReturn();
+        String adminToken = objectMapper.readTree(adminLogin.getResponse().getContentAsString()).get("accessToken").asText();
+
+        mockMvc.perform(get("/api/components/" + upcoming.getId())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.description").value("Secret description"))
+            .andExpect(jsonPath("$.previewUrl").value("/api/components/" + upcoming.getId() + "/preview"));
+
+        MvcResult adminPrev = mockMvc.perform(get("/api/admin/components/" + upcoming.getId() + "/preview")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        assertThat(adminPrev.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
+
+        // At exact dropAt (without running scheduler): preview & metadata become public immediately
+        clock.setInstant(dropAt);
+        mockMvc.perform(get("/api/components/" + upcoming.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("AVAILABLE"))
+            .andExpect(jsonPath("$.description").value("Secret description"))
+            .andExpect(jsonPath("$.previewUrl").value("/api/components/" + upcoming.getId() + "/preview"));
+
+        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void autoAssignWithOneDropPerDayRespectsIstDayBoundary() {
+        // 19:30 IST on 2026-12-06 (= 14:00Z), before 20:00 IST (= 14:30Z)
+        clock.setInstant(Instant.parse("2026-12-06T14:00:00Z"));
+        ComponentService onePerDayService = new ComponentService(
+            componentRepository,
+            claimRepository,
+            auditEventRepository,
+            zipValidator,
+            imagePreviewProcessor,
+            storageService,
+            objectMapper,
+            clock,
+            1,
+            "20:00",
+            "Asia/Kolkata"
+        );
+
+        Component first = saveWithTimes("Day 1", ComponentStatus.UPCOMING, null, clock.instant().minusSeconds(120));
+        Component second = saveWithTimes("Day 2", ComponentStatus.UPCOMING, null, clock.instant().minusSeconds(60));
+
+        List<Component> assigned = onePerDayService.autoAssignSchedule();
+        assertThat(assigned).hasSize(2);
+        Component reloadedFirst = componentRepository.findById(first.getId()).orElseThrow();
+        Component reloadedSecond = componentRepository.findById(second.getId()).orElseThrow();
+        assertThat(reloadedFirst.getDropAt()).isEqualTo(Instant.parse("2026-12-06T14:30:00Z"));
+        assertThat(reloadedSecond.getDropAt()).isEqualTo(Instant.parse("2026-12-07T14:30:00Z"));
     }
 
     private Component saveWithTimes(String title, ComponentStatus status, Instant dropAt, Instant createdAt) {

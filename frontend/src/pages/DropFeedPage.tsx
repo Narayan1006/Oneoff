@@ -28,11 +28,8 @@ const VALID_STATUSES = new Set(['AVAILABLE', 'UPCOMING', 'ACQUIRED']);
 const VALID_CATEGORIES = new Set(['navbar', 'hero', 'footer', 'card', 'form', 'other']);
 const MAX_PAGE_SIZE = 24;
 
-export const SHOW_UPCOMING_PREVIEWS = false;
-
 interface DropFeedPageProps {
   client?: ApiClient;
-  showUpcomingPreviews?: boolean;
 }
 
 function getViewerTimeZone(): string {
@@ -70,10 +67,7 @@ function FeedSkeleton() {
   );
 }
 
-export function DropFeedPage({
-  client = apiClient,
-  showUpcomingPreviews = SHOW_UPCOMING_PREVIEWS,
-}: DropFeedPageProps) {
+export function DropFeedPage({ client = apiClient }: DropFeedPageProps) {
   const viewerTimeZone = getViewerTimeZone();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawStatus = searchParams.get('status') || '';
@@ -265,7 +259,7 @@ export function DropFeedPage({
                         className="pointer-events-none absolute right-28 top-1/2 z-20 hidden w-44 -translate-y-1/2 overflow-hidden rounded-xl border border-ink bg-surface-elevated opacity-0 shadow-[var(--shadow-soft)] transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 md:block"
                       >
                         <img
-                          src={client.getPreviewUrl(item.previewUrl)}
+                          src={item.previewUrl ? client.getPreviewUrl(item.previewUrl) : ''}
                           alt=""
                           className="aspect-[4/3] w-full object-cover"
                         />
@@ -305,54 +299,38 @@ export function DropFeedPage({
                   )}
                 </div>
               </div>
-              {showUpcomingPreviews ? (
-                <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
-                  {visibleUpcoming.map((item) => (
-                    <div key={item.id} className="flex flex-col gap-1.5">
-                      <ComponentCard
-                        item={item}
-                        previewBaseResolver={(url) => client.getPreviewUrl(url)}
+              <div className="border-t border-ink">
+                {visibleUpcoming.map((item, idx) => (
+                  <article
+                    key={item.id}
+                    className="grid grid-cols-[44px_1fr] gap-4 border-b border-ink/20 py-4 sm:grid-cols-[44px_1fr_auto] sm:items-center"
+                  >
+                    <span className="font-mono text-xs tabular-nums text-ink-muted">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">
+                        {item.category}
+                      </span>
+                      <Link
+                        to={`/components/${item.id}`}
+                        className="mt-0.5 block truncate text-lg font-semibold text-ink hover:underline"
+                      >
+                        {item.title}
+                      </Link>
+                    </div>
+                    <div className="col-start-2 text-left sm:col-start-3 sm:text-right">
+                      <Countdown
+                        targetIso={item.dropAt}
+                        className="font-mono text-xl font-semibold tabular-nums text-ink"
                       />
-                      <p className="px-1 font-mono text-xs tabular-nums text-ink-muted">
+                      <p className="font-mono text-xs tabular-nums text-ink-muted">
                         Drops {formatLocalDropTime(item.dropAt, viewerTimeZone)}
                       </p>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="border-t border-ink">
-                  {visibleUpcoming.map((item, idx) => (
-                    <article
-                      key={item.id}
-                      className="grid grid-cols-[44px_1fr] gap-4 border-b border-ink/20 py-4 sm:grid-cols-[44px_1fr_auto] sm:items-center"
-                    >
-                      <span className="font-mono text-xs tabular-nums text-ink-muted">
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <div className="min-w-0">
-                        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-muted">
-                          {item.category}
-                        </span>
-                        <Link
-                          to={`/components/${item.id}`}
-                          className="mt-0.5 block truncate text-lg font-semibold text-ink hover:underline"
-                        >
-                          {item.title}
-                        </Link>
-                      </div>
-                      <div className="col-start-2 text-left sm:col-start-3 sm:text-right">
-                        <Countdown
-                          targetIso={item.dropAt}
-                          className="font-mono text-xl font-semibold tabular-nums text-ink"
-                        />
-                        <p className="font-mono text-xs tabular-nums text-ink-muted">
-                          Drops {formatLocalDropTime(item.dropAt, viewerTimeZone)}
-                        </p>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
+                  </article>
+                ))}
+              </div>
               </div>
             </section>
           )}
@@ -394,11 +372,11 @@ export function DropFeedPage({
                 Previous
               </button>
               <span className="font-mono text-xs tabular-nums text-ink-muted">
-                Page {data.page + 1} of {data.totalPages}
+                Page {(data.number ?? data.page ?? 0) + 1} of {data.totalPages}
               </span>
               <button
                 type="button"
-                disabled={data.page + 1 >= data.totalPages}
+                disabled={(data.number ?? data.page ?? 0) + 1 >= data.totalPages}
                 onClick={() => setPage((p) => p + 1)}
                 className="rounded-full border border-control-border bg-surface-elevated px-4 py-2 text-xs font-medium text-ink disabled:opacity-40"
               >
