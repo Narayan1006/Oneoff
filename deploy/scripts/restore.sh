@@ -25,7 +25,7 @@ fi
 echo "Verifying SHA256SUMS..."
 (cd "${SRC_DIR}" && sha256sum -c SHA256SUMS)
 
-echo "Stopping backend & caddy before restore..."
+echo "Stopping backend & caddy before restore (prevents storage reconciliation sweep during restore)..."
 docker compose -p "${COMPOSE_PROJECT}" -f "${COMPOSE_FILE}" stop backend caddy || true
 
 PG_CONTAINER="$(docker compose -p "${COMPOSE_PROJECT}" -f "${COMPOSE_FILE}" ps -q postgres)"

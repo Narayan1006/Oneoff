@@ -38,8 +38,8 @@ if [[ "${DAY_OF_WEEK}" == "7" ]]; then
 fi
 
 # Retention: keep 7 daily and 4 weekly backups
-ls -1dt "${BACKUP_DIR}/daily/"*/ 2>/dev/null | tail -n +8 | xargs -r rm -rf
-ls -1dt "${BACKUP_DIR}/weekly/"*/ 2>/dev/null | tail -n +5 | xargs -r rm -rf
+(ls -1dt "${BACKUP_DIR}/daily/"*/ 2>/dev/null || true) | tail -n +8 | xargs -r rm -rf
+(ls -1dt "${BACKUP_DIR}/weekly/"*/ 2>/dev/null || true) | tail -n +5 | xargs -r rm -rf
 
 echo "Backup complete: ${DAILY_DIR}"
 cat "${DAILY_DIR}/SHA256SUMS"

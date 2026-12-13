@@ -78,3 +78,12 @@ jobs:
           POSTGRES_PASSWORD: ci-dummy-pg-password-value
           JWT_SECRET: ci-dummy-jwt-secret-at-least-32-characters-long
         run: docker compose -f docker-compose.prod.yml build backend caddy
+
+      - name: Verify Caddy and nginx never expose storage roots statically
+        run: |
+          if grep -E 'root\s+\*?.*(/data|/uploads|/storage|/previews|prod_storage)' deploy/caddy/Caddyfile frontend/nginx.conf; then
+            echo "ERROR: Static file server root points at storage directory!"
+            exit 1
+          fi
+          grep -q 'root \* /srv/www' deploy/caddy/Caddyfile
+          grep -q 'root /usr/share/nginx/html;' frontend/nginx.conf

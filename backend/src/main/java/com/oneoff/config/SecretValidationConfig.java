@@ -33,6 +33,7 @@ public class SecretValidationConfig {
 
     private final String jwtSecret;
     private final boolean adminSeedEnabled;
+    private final String adminEmail;
     private final String adminPassword;
     private final boolean refreshCookieSecure;
     private final String allowedOriginsCsv;
@@ -45,13 +46,27 @@ public class SecretValidationConfig {
         boolean adminSeedEnabled,
         String adminPassword
     ) {
-        this(jwtSecret, adminSeedEnabled, adminPassword, true, "http://localhost:5173", false, false, null);
+        this(jwtSecret, adminSeedEnabled, "admin@oneoff.local", adminPassword, true, "http://localhost:5173", false, false, null);
+    }
+
+    public SecretValidationConfig(
+        String jwtSecret,
+        boolean adminSeedEnabled,
+        String adminPassword,
+        boolean refreshCookieSecure,
+        String allowedOriginsCsv,
+        boolean e2eEnabled,
+        boolean loadtestEnabled,
+        Environment environment
+    ) {
+        this(jwtSecret, adminSeedEnabled, "ops@oneoff-test.com", adminPassword, refreshCookieSecure, allowedOriginsCsv, e2eEnabled, loadtestEnabled, environment);
     }
 
     @Autowired
     public SecretValidationConfig(
         @Value("${oneoff.security.jwt-secret:}") String jwtSecret,
         @Value("${oneoff.admin.seed.enabled:true}") boolean adminSeedEnabled,
+        @Value("${oneoff.admin.seed.email:admin@oneoff.local}") String adminEmail,
         @Value("${oneoff.admin.seed.password:}") String adminPassword,
         @Value("${oneoff.security.refresh-cookie-secure:true}") boolean refreshCookieSecure,
         @Value("${oneoff.security.allowed-origins:http://localhost:5173}") String allowedOriginsCsv,
@@ -61,6 +76,7 @@ public class SecretValidationConfig {
     ) {
         this.jwtSecret = jwtSecret;
         this.adminSeedEnabled = adminSeedEnabled;
+        this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
         this.refreshCookieSecure = refreshCookieSecure;
         this.allowedOriginsCsv = allowedOriginsCsv;
@@ -91,6 +107,23 @@ public class SecretValidationConfig {
             if (adminSeedEnabled && FORBIDDEN_PROD_PASSWORDS.contains(adminPassword.trim())) {
                 throw new IllegalStateException("ADMIN_PASSWORD must not use a local/e2e password in the prod profile.");
             }
+            if (adminSeedEnabled) {
+                validateProdAdminEmail(adminEmail);
+            }
+        }
+    }
+
+    private void validateProdAdminEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalStateException("ADMIN_EMAIL must be set and non-blank in the prod profile.");
+        }
+        String normalized = email.trim().toLowerCase();
+        if ("admin@oneoff.local".equals(normalized)
+            || "admin@example.com".equals(normalized)
+            || normalized.endsWith(".local")
+            || normalized.contains("placeholder")
+            || normalized.contains("replace")) {
+            throw new IllegalStateException("ADMIN_EMAIL must not use a placeholder, admin@oneoff.local, or *.local domain in the prod profile.");
         }
     }
 

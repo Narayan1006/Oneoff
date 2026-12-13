@@ -61,6 +61,8 @@ oneoff:
   storage:
     private-root: ${STORAGE_PRIVATE_ROOT:/data/private}
     public-preview-root: ${STORAGE_PUBLIC_PREVIEW_ROOT:/data/public-previews}
+    reconcile-enabled: ${STORAGE_RECONCILE_ENABLED:true}
+    reconcile-grace-minutes: ${STORAGE_RECONCILE_GRACE_MINUTES:60}
   watermark:
     text: ${WATERMARK_TEXT:ONEOFF PREVIEW}
     opacity: ${WATERMARK_OPACITY:0.24}

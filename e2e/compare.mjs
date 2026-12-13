@@ -59,6 +59,26 @@ async function stitchSideBySide(stitchPage, leftBuf, rightBuf, leftLabel, rightL
   console.log(`Saved ${path.basename(outPath)}`);
 }
 
+async function waitForReady(url, label, timeoutMs = 45000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        console.log(`${label} ready at ${url}`);
+        return;
+      }
+    } catch {
+      // retry until deadline
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error(`Timed out waiting for ${label} at ${url}`);
+}
+
+await waitForReady(`${APP_URL}/`, 'OneOff App');
+await waitForReady(`${FIGMA_URL}/`, 'Figma Reference');
+
 const browser = await chromium.launch();
 try {
   // Fetch real previews from e2e backend to substitute Unsplash URLs in Figma reference

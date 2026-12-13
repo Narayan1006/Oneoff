@@ -105,7 +105,7 @@ sudo usermod -aG docker deploy
 
 ## 4. First Start, Initial Admin & Password Rotation
 
-1. **Create initial admin on first boot**: Set `ADMIN_SEED_ENABLED=true` and `ADMIN_PASSWORD=<strong-password>` in `.env.prod`, start the stack, then immediately turn seeding off:
+1. **Create initial admin on first boot**: Set `ADMIN_EMAIL` (your real email; the `prod` profile rejects `admin@oneoff.local`, `*.local`, and placeholders), `ADMIN_PASSWORD` (strong unique password, `>= 12` chars), and `ADMIN_SEED_ENABLED=true` in `.env.prod` **before** the first start. Then start the stack and immediately turn seeding off:
    ```bash
    docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
    docker compose --env-file .env.prod -f docker-compose.prod.yml ps
@@ -113,7 +113,8 @@ sudo usermod -aG docker deploy
    sed -i 's/^ADMIN_SEED_ENABLED=true/ADMIN_SEED_ENABLED=false/' .env.prod
    docker compose --env-file .env.prod -f docker-compose.prod.yml up -d backend
    ```
-2. **How to rotate the admin password or promote/demote an admin later**: `AdminSeedConfig` (`AdminSeedConfig.java` lines 53–55) is a first-boot seeder only—changing `ADMIN_PASSWORD` or `ADMIN_EMAIL` in `.env.prod` does **not** update an existing user's password or role (and a different `ADMIN_EMAIL` creates a second `ADMIN` while leaving the first intact). Instead, use the one-shot server-side `OperatorCommandRunner` (which uses `Argon2PasswordEncoder`, revokes all active refresh tokens, and records an `admin_audit_events` row):
+   - **Important**: Changing `ADMIN_EMAIL` later (with seeding enabled) creates a **second** admin and keeps the first. Changing `ADMIN_PASSWORD` later does **not** change an existing admin's password.
+2. **How to rotate the admin password or promote/demote an admin later**: Use the one-shot server-side `OperatorCommandRunner` (which hashes passwords with `Argon2PasswordEncoder`, revokes all active refresh tokens, and records an `admin_audit_events` row):
    ```bash
    # Rotate admin password (minimum 12 chars)
    docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps \

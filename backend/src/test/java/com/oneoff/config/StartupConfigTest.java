@@ -84,4 +84,22 @@ class StartupConfigTest {
         );
         assertThrows(IllegalStateException.class, mixedProfile::validateSecrets);
     }
+
+    @Test
+    void failsInProdWhenAdminEmailIsPlaceholderOrLocalDomain() {
+        MockEnvironment prodEnv = new MockEnvironment();
+        prodEnv.setActiveProfiles("prod");
+
+        for (String badEmail : new String[] {"", "admin@oneoff.local", "ops@company.local", "admin@example.com", "placeholder@example.com"}) {
+            SecretValidationConfig bad = new SecretValidationConfig(
+                VALID_JWT, true, badEmail, VALID_ADMIN_PW, true, "https://oneoff.example.com", false, false, prodEnv
+            );
+            assertThrows(IllegalStateException.class, bad::validateSecrets);
+        }
+
+        SecretValidationConfig good = new SecretValidationConfig(
+            VALID_JWT, true, "curator@oneoff-drops.com", VALID_ADMIN_PW, true, "https://oneoff.example.com", false, false, prodEnv
+        );
+        assertDoesNotThrow(good::validateSecrets);
+    }
 }

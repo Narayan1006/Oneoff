@@ -388,23 +388,86 @@ class DropSchedulingIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void upcomingPreviewAndMetadataAreRedactedForNonAdminsUntilExactDropAt() throws Exception {
+    void anonymousPreviewReturns404OneNanosecondBeforeDropAt() throws Exception {
         Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
-        String previewKey = storageService.savePublicPreview(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}, ".jpg");
-        Component upcoming = componentRepository.save(new Component(
-            UUID.randomUUID(), "Secret Upcoming", "Secret description", new String[]{"secret"},
-            ComponentCategory.hero, ComponentStatus.UPCOMING, dropAt,
-            previewKey, "o.png", "z.zip", "sha", null, dropAt.minusSeconds(3600)
-        ));
+        Component upcoming = saveUpcomingWithPreview(dropAt);
+        clock.setInstant(dropAt.minusNanos(1));
 
-        // Before dropAt (1s for Postgres TIMESTAMPTZ list query, and 1ns for Java effectiveStatus detail/preview)
+        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void anonymousPreviewReturns200AtExactDropAtWithoutScheduler() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        Component upcoming = saveUpcomingWithPreview(dropAt);
+        clock.setInstant(dropAt);
+
+        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview"))
+            .andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string(
+                HttpHeaders.CACHE_CONTROL, org.hamcrest.Matchers.containsString("no-store")));
+    }
+
+    @Test
+    void memberPreviewReturns404BeforeDropAtAnd200AtDropAt() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        Component upcoming = saveUpcomingWithPreview(dropAt);
+        String memberToken = registerAndLoginMember("10.8.8.1", "10.8.8.2");
+
+        clock.setInstant(dropAt.minusNanos(1));
+        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+            .andExpect(status().isNotFound());
+
+        clock.setInstant(dropAt);
+        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void adminPreviewReturns200WithNoStoreWhileUpcoming() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        Component upcoming = saveUpcomingWithPreview(dropAt);
+        clock.setInstant(dropAt.minusNanos(1));
+        String adminToken = loginAdmin("10.8.8.3");
+
+        MvcResult adminPrev = mockMvc.perform(get("/api/admin/components/" + upcoming.getId() + "/preview")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        assertThat(adminPrev.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
+
+        mockMvc.perform(get("/api/components/" + upcoming.getId())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.description").value("Secret description"))
+            .andExpect(jsonPath("$.previewUrl").value("/api/components/" + upcoming.getId() + "/preview"));
+    }
+
+    @Test
+    void publicListJsonRedactsUpcomingMetadataAndPreviewUrl() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        saveUpcomingWithPreview(dropAt);
         clock.setInstant(dropAt.minusSeconds(1));
+
         mockMvc.perform(get("/api/components?status=UPCOMING"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content[0].title").value("Secret Upcoming"))
+            .andExpect(jsonPath("$.content[0].category").value("hero"))
+            .andExpect(jsonPath("$.content[0].status").value("UPCOMING"))
+            .andExpect(jsonPath("$.content[0].dropAt").isNotEmpty())
             .andExpect(jsonPath("$.content[0].previewUrl").doesNotExist())
             .andExpect(jsonPath("$.content[0].description").doesNotExist())
             .andExpect(jsonPath("$.content[0].tags").doesNotExist());
+    }
+
+    @Test
+    void publicDetailJsonRedactsUpcomingMetadataAndPreviewUrl() throws Exception {
+        Instant dropAt = Instant.parse("2026-12-06T10:05:00Z");
+        Component upcoming = saveUpcomingWithPreview(dropAt);
 
         clock.setInstant(dropAt.minusNanos(1));
         mockMvc.perform(get("/api/components/" + upcoming.getId()))
@@ -415,61 +478,74 @@ class DropSchedulingIT extends AbstractIntegrationTest {
             .andExpect(jsonPath("$.description").doesNotExist())
             .andExpect(jsonPath("$.tags").doesNotExist());
 
-        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview"))
-            .andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.code").value("NOT_FOUND"));
-
-        // Member also gets 404 on public preview
-        String memberEmail = "red_" + UUID.randomUUID() + "@example.com";
-        mockMvc.perform(post("/api/auth/register")
-                .header("X-Forwarded-For", "10.8.8.1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"handle\":\"red_%s\",\"password\":\"StrongPassword123!\"}"
-                    .formatted(memberEmail, UUID.randomUUID().toString().substring(0, 6))))
-            .andExpect(status().isCreated());
-        MvcResult memLogin = mockMvc.perform(post("/api/auth/login")
-                .header("X-Forwarded-For", "10.8.8.2")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(memberEmail)))
-            .andExpect(status().isOk())
-            .andReturn();
-        String memberToken = objectMapper.readTree(memLogin.getResponse().getContentAsString()).get("accessToken").asText();
-
-        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + memberToken))
-            .andExpect(status().isNotFound());
-
-        // Admin still sees full metadata + preview via /api/admin/components/{id}/preview
-        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
-                .header("X-Forwarded-For", "10.8.8.3")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(adminEmail, adminPassword)))
-            .andExpect(status().isOk())
-            .andReturn();
-        String adminToken = objectMapper.readTree(adminLogin.getResponse().getContentAsString()).get("accessToken").asText();
-
-        mockMvc.perform(get("/api/components/" + upcoming.getId())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.description").value("Secret description"))
-            .andExpect(jsonPath("$.previewUrl").value("/api/components/" + upcoming.getId() + "/preview"));
-
-        MvcResult adminPrev = mockMvc.perform(get("/api/admin/components/" + upcoming.getId() + "/preview")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-            .andExpect(status().isOk())
-            .andReturn();
-        assertThat(adminPrev.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).contains("no-store");
-
-        // At exact dropAt (without running scheduler): preview & metadata become public immediately
         clock.setInstant(dropAt);
         mockMvc.perform(get("/api/components/" + upcoming.getId()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("AVAILABLE"))
             .andExpect(jsonPath("$.description").value("Secret description"))
             .andExpect(jsonPath("$.previewUrl").value("/api/components/" + upcoming.getId() + "/preview"));
+    }
 
-        mockMvc.perform(get("/api/components/" + upcoming.getId() + "/preview"))
-            .andExpect(status().isOk());
+    @Test
+    void heldAndAcquiredComponentsRemainUnaffectedByUpcomingRedaction() throws Exception {
+        Instant t0 = clock.instant();
+        String prevHeld = storageService.savePublicPreview(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}, ".jpg");
+        String prevAcq = storageService.savePublicPreview(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}, ".jpg");
+        Component held = componentRepository.save(new Component(
+            UUID.randomUUID(), "Held Item", "Held desc", new String[]{"held"},
+            ComponentCategory.card, ComponentStatus.HELD, t0.minusSeconds(60),
+            prevHeld, "o.png", "z.zip", "sha", null, t0.minusSeconds(120)
+        ));
+        Component acquired = componentRepository.save(new Component(
+            UUID.randomUUID(), "Acquired Item", "Acquired desc", new String[]{"acq"},
+            ComponentCategory.card, ComponentStatus.ACQUIRED, t0.minusSeconds(60),
+            prevAcq, "o.png", "z.zip", "sha", null, t0.minusSeconds(120)
+        ));
+
+        for (Component c : List.of(held, acquired)) {
+            mockMvc.perform(get("/api/components/" + c.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value(c.getDescription()))
+                .andExpect(jsonPath("$.previewUrl").value("/api/components/" + c.getId() + "/preview"));
+            mockMvc.perform(get("/api/components/" + c.getId() + "/preview"))
+                .andExpect(status().isOk());
+        }
+    }
+
+    private Component saveUpcomingWithPreview(Instant dropAt) throws Exception {
+        String previewKey = storageService.savePublicPreview(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}, ".jpg");
+        return componentRepository.save(new Component(
+            UUID.randomUUID(), "Secret Upcoming", "Secret description", new String[]{"secret"},
+            ComponentCategory.hero, ComponentStatus.UPCOMING, dropAt,
+            previewKey, "o.png", "z.zip", "sha", null, dropAt.minusSeconds(3600)
+        ));
+    }
+
+    private String registerAndLoginMember(String regIp, String loginIp) throws Exception {
+        String memberEmail = "red_" + UUID.randomUUID() + "@example.com";
+        mockMvc.perform(post("/api/auth/register")
+                .header("X-Forwarded-For", regIp)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"handle\":\"red_%s\",\"password\":\"StrongPassword123!\"}"
+                    .formatted(memberEmail, UUID.randomUUID().toString().substring(0, 6))))
+            .andExpect(status().isCreated());
+        MvcResult memLogin = mockMvc.perform(post("/api/auth/login")
+                .header("X-Forwarded-For", loginIp)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"StrongPassword123!\"}".formatted(memberEmail)))
+            .andExpect(status().isOk())
+            .andReturn();
+        return objectMapper.readTree(memLogin.getResponse().getContentAsString()).get("accessToken").asText();
+    }
+
+    private String loginAdmin(String loginIp) throws Exception {
+        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                .header("X-Forwarded-For", loginIp)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(adminEmail, adminPassword)))
+            .andExpect(status().isOk())
+            .andReturn();
+        return objectMapper.readTree(adminLogin.getResponse().getContentAsString()).get("accessToken").asText();
     }
 
     @Test
