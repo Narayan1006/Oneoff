@@ -84,15 +84,33 @@ async function main() {
     process.exit(1);
   }
 
-  const slugs = fs
+  if (!fs.existsSync(COMPONENTS_DIR)) {
+    console.error(
+      [
+        `Components directory not found: ${COMPONENTS_DIR}`,
+        'Note: seed-components/components/ and seed-components/out/ are intentionally gitignored and only live on your local workstation.',
+        'Expected structure (see seed-components/LAUNCH.md):',
+        '  seed-components/components/<slug>/{meta.json,preview.png,Component.jsx,README.md}',
+        '  seed-components/out/zips/<slug>.zip',
+      ].join('\n'),
+    );
+    process.exit(1);
+  }
+
+  const allDirs = fs
     .readdirSync(COMPONENTS_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
-    .sort()
-    .filter((s) => !opts.only || s === opts.only);
+    .sort();
+
+  const slugs = allDirs.filter((s) => !opts.only || s === opts.only);
 
   if (slugs.length === 0) {
-    console.error('No matching components found.');
+    console.error(
+      opts.only
+        ? `No component folder matching --only "${opts.only}" found in ${COMPONENTS_DIR}.`
+        : `No component folders found in ${COMPONENTS_DIR}. Expected subdirectories <slug>/{meta.json,preview.png} (see seed-components/LAUNCH.md).`,
+    );
     process.exit(1);
   }
 
