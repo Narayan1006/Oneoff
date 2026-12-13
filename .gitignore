@@ -14,3 +14,5 @@ seed-components/tools/dist/
 seed-components/**/*.zip
 seed-components/**/*.png
 figma-reference/
+docs/screenshots/
+frontend/tsconfig*.tsbuildinfo
