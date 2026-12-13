@@ -87,3 +87,25 @@ jobs:
           fi
           grep -q 'root \* /srv/www' deploy/caddy/Caddyfile
           grep -q 'root /usr/share/nginx/html;' frontend/nginx.conf
+
+      - name: Run post-deploy smoke script against prod compose stack
+        env:
+          SITE_ADDRESS: localhost
+          ALLOWED_ORIGINS: https://localhost:18443
+          PROD_HTTP_PORT: "18080"
+          PROD_HTTPS_PORT: "18443"
+          POSTGRES_PASSWORD: ci-dummy-pg-password-value
+          JWT_SECRET: ci-dummy-jwt-secret-at-least-32-characters-long
+          ADMIN_SEED_ENABLED: "true"
+          ADMIN_EMAIL: admin@ci-verify.example
+          ADMIN_PASSWORD: ci-dummy-admin-password-123
+        run: |
+          docker compose -p ci-prod-smoke -f docker-compose.prod.yml up -d
+          trap 'docker compose -p ci-prod-smoke -f docker-compose.prod.yml down -v' EXIT
+          for i in $(seq 1 30); do
+            if curl -kfsS https://localhost:18443/api/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 2
+          done
+          node deploy/scripts/smoke.mjs --insecure --base-url https://localhost:18443 --http-url http://localhost:18080 --seed-upcoming

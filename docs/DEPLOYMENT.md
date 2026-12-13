@@ -44,6 +44,16 @@ sudo ufw --force enable
 sudo apt-get update
 sudo apt-get install -y unattended-upgrades apt-listchanges
 sudo dpkg-reconfigure -f noninteractive unattended-upgrades
+
+# 5. Add a 2 GiB swapfile (safety buffer for image processing and builds on 4 GiB RAM)
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-oneoff-swap.conf
+sudo sysctl -p /etc/sysctl.d/99-oneoff-swap.conf
+# Note: vm.swappiness=10 keeps active JVM and Postgres pages in RAM unless memory pressure spikes.
 ```
 
 ---
@@ -135,12 +145,14 @@ sudo usermod -aG docker deploy
 
 ## 5. Smoke Test Checklist & Launch Upload
 
-1. **HTTPS & Security Headers**:
+1. **Post-Deploy Acceptance Smoke Script (`deploy/scripts/smoke.mjs`)**: Run after every deploy (requires Node 22+; credentials via env vars only, never printed):
    ```bash
-   curl -I https://oneoff.yourdomain.com/api/health
-   # Expect HTTP/2 200, Strict-Transport-Security, Content-Security-Policy, X-Content-Type-Options: nosniff, X-Frame-Options: DENY
-   curl -I https://oneoff.yourdomain.com/actuator/env   # Expect 404 (blocked by Caddy)
+   SMOKE_BASE_URL="https://oneoff.yourdomain.com" \
+   ADMIN_EMAIL="admin@yourdomain.com" \
+   ADMIN_PASSWORD="<your-admin-password>" \
+   node deploy/scripts/smoke.mjs --seed-upcoming
    ```
+   This verifies HTTP->HTTPS redirect, valid TLS certificate chain, security headers (`HSTS`, `CSP`, `nosniff`, `Referrer-Policy`, `frame-ancestors 'none'`), `/api/health` 200, blocked actuator/swagger/guessed storage paths returning 404, anonymous `UPCOMING` preview returning 404, `oneoff_refresh` cookie flags (`Secure; HttpOnly; SameSite=Strict; Path=/api/auth`), and that spoofed `X-Forwarded-For` headers cannot bypass login rate limiting. Pass `--insecure` only when testing locally against Caddy `tls internal`.
 2. **Upload Launch Components** (from your workstation or CI runner, never with `--force`, credentials via env vars only; follow `seed-components/LAUNCH.md` for distinct `dropAt` times):
    ```bash
    API_BASE_URL="https://oneoff.yourdomain.com" \
@@ -154,11 +166,13 @@ sudo usermod -aG docker deploy
 
 ## 6. Operations: Updates, Rollback, Logs, Disk & Backups
 
-- **Update**:
+- **Update** (build one service at a time on a 4 GiB VM so Maven and Vite builds do not run concurrently and cause OOM):
   ```bash
   cd /opt/oneoff
   git pull origin main
-  docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+  docker compose --env-file .env.prod -f docker-compose.prod.yml build backend
+  docker compose --env-file .env.prod -f docker-compose.prod.yml build caddy
+  docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
   curl -fsS https://oneoff.yourdomain.com/api/health
   ```
 - **Rollback to previous commit**:
@@ -192,9 +206,10 @@ sudo usermod -aG docker deploy
 
 ---
 
-## 7. Memory Sizing & Container Hardening Rationale (4 GB VM)
+## 7. Memory Sizing & Container Hardening Rationale (4 GiB VM)
 
-- **`postgres` (`1024m`) + `backend` (`1536m`, JVM `-XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=65.0` -> ~1.0 GB heap) + `caddy` (`256m`) = `2.8 GB`**, leaving `~1.2 GB` for Ubuntu, Docker daemon, and OS page cache.
+- **`postgres` (`1024m`) + `backend` (`1536m`, JVM `-XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=65.0` -> ~1.0 GiB heap) + `caddy` (`256m`) = `2816 MiB` (`2.75 GiB`)**, leaving **`~1.25 GiB`** out of `4 GiB` RAM for Ubuntu, the Docker daemon, and OS page cache (plus the `2 GiB` swapfile with `vm.swappiness=10` as a spike buffer).
+- Always build images sequentially (`build backend`, then `build caddy`, then `up -d`) on a 4 GiB VM so Maven and Vite do not run concurrently.
 - Image processing (`ImagePreviewProcessor`) decodes up to 10 MB / 4096x4096 uploads into `BufferedImage` rasters; capping JVM heap at 65% of 1.5 GB leaves ~536 MB for metaspace, threads, and native/off-heap AWT buffers without OOM-killing the container.
 - `backend` runs as non-root `10001:10001` with `read_only: true` and a `128m` `tmpfs` at `/tmp`. `caddy` runs with writable `/data` and `/config` volumes for ACME certificates (read-only rootfs is not enabled on Caddy/Postgres because ACME certs and PG data directories require dynamic writes).
 
@@ -205,31 +220,38 @@ sudo usermod -aG docker deploy
 > **Important**: **Azure for Students Starter** does **not** include Virtual Machines. Verify your subscription is **Azure for Students** (with USD 100 / 12-month credit).
 
 ### Portal Steps (Do These in Azure Portal)
-1. **Resource Group**: Create `oneoff-rg` in an allowed region (e.g. `centralindia`, `southeastasia`, `eastus`, or `westeurope`). If a VM size or region shows *"Not available for your subscription"*, try `Standard_B2s` (2 vCPU, **4 GB RAM** — minimum recommended for PostgreSQL + Spring Boot + Caddy + image processing) in another allowed region, or `Standard_B2ats_v2`.
-2. **Virtual Machine**: Ubuntu Server 24.04 LTS, size `Standard_B2s` (4 GB RAM), SSH public key authentication, OS disk 30 GB Standard SSD (`E4`).
+1. **Resource Group**: Create `oneoff-rg` in an allowed region (e.g. `centralindia`, `southeastasia`, `eastus`, or `westeurope`). If a VM size or region shows *"Not available for your subscription"*, try `Standard_B2als_v2` (2 vCPU, **4 GiB RAM** — minimum recommended for PostgreSQL + Spring Boot + Caddy + image processing) in another allowed region, or `Standard_B2s`.
+2. **Virtual Machine**: Ubuntu Server 24.04 LTS, size `Standard_B2als_v2` (2 vCPU, 4 GiB RAM), SSH public key authentication, OS disk `Standard SSD 30 GB` (`E4`).
 3. **Static Public IP**: Set the VM's Public IP SKU to `Standard` and Assignment to `Static`.
-4. **Data Disk (Optional / Recommended)**: Attach a 32 GB Standard SSD managed disk mounted at `/var/lib/docker` or `/var/backups/oneoff` if you want backups separated from the OS disk.
-5. **Network Security Group (NSG)**:
+4. **Network Security Group (NSG)**:
    - Inbound `22/TCP`: **Source = My IP** (your home/work IP only — never `Any`).
    - Inbound `80/TCP` and `443/TCP`: Source = `Any`.
    - Keep UFW enabled inside Ubuntu as a second defense layer.
 
+### B-Series Burstable Behavior & Metric to Watch
+- `Standard_B2als_v2` is a burstable VM: it earns CPU credits while idle/low-CPU and spends them during Maven/Vite builds or traffic/image-processing spikes.
+- Watch **`CPU Credits Remaining`** in **Azure Portal -> Virtual Machine -> Metrics**. If credits approach zero, CPU throttles down to baseline performance; build images sequentially (`build backend`, then `build caddy`) and avoid running heavy non-essential jobs on the VM.
+
 ### Monthly Cost Estimate (Assumptions Stated — Verify in Azure Pricing Calculator)
-- **VM (`Standard_B2s`, 2 vCPU / 4 GB RAM, 730 hrs/mo)**: ~USD 30–35/month (varies by region).
-- **OS Disk (30 GB Standard SSD `E4`) + 32 GB backup disk**: ~USD 5–6/month.
-- **Static Standard Public IP**: ~USD 3.65/month.
-- **Outbound Bandwidth (< 50 GB/mo portfolio traffic)**: ~USD 0–4/month (first 100 GB outbound from Azure is free).
-- **Estimated Total**: **~USD 39–45/month** (covered for ~2 months by USD 100 student credit; always verify exact regional prices in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/)).
+- **VM (`Standard_B2als_v2`, 2 vCPU, 4 GiB RAM)**: **~USD 17.96/month** (reported from Azure Portal).
+- **OS Disk (`Standard SSD 30 GB` `E4`)** *(assumption)*: ~USD 2.40/month.
+- **Static Standard Public IP** *(assumption)*: ~USD 3.65/month.
+- **Outbound Bandwidth (< 50 GB/month portfolio traffic)** *(assumption)*: ~USD 0/month (assuming traffic stays within Azure's first 100 GB/month free outbound tier).
+- **Estimated Total**: **~USD 24.01/month** (~4 months covered by the USD 100 student credit under these assumptions). Always verify exact regional prices in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/).
 
 ### Cost Control & Deallocation
-- **Budget Alerts**: Azure Portal -> *Cost Management + Billing* -> *Budgets* -> *Add* -> set alerts at **USD 20** (50%/email) and **USD 50** (email) on `oneoff-rg`.
+- **Budget Alerts**: Azure Portal -> *Cost Management + Billing* -> *Budgets* -> *Add* -> set alerts at **USD 20** and **USD 50** on `oneoff-rg` with your email.
 - **View Current Spend**: *Cost Management + Billing* -> *Cost analysis* -> filter by `oneoff-rg`.
-- **Stopping vs. Deallocating**: Clicking **Stop** in the Azure Portal **deallocates** the VM (stops compute billing, keeps disks and **Static** Public IP, site goes offline; disks + static IP still bill ~USD 8–10/mo). Running `sudo shutdown` inside SSH without deallocating in Azure **continues** compute billing.
+- **Stopping vs. Deallocating**: Clicking **Stop** in the Azure Portal **deallocates** the VM (stops compute billing, keeps disks and **Static** Public IP, site goes offline; OS disk + static IP still bill ~USD 6/month under the assumptions above). Running `sudo shutdown` inside SSH without deallocating in Azure **continues** compute billing.
 
-### Provider Independence (Moving to Hetzner or Another VM)
-1. Provision a 4 GB Ubuntu 24.04 LTS VM (e.g., Hetzner `CX22`), harden SSH/UFW, install Docker, clone the repo, and copy `.env.prod`.
-2. Run `docker compose --env-file .env.prod -f docker-compose.prod.yml up -d postgres` and `deploy/scripts/restore.sh <backup-dir>`.
-3. Start `backend` and `caddy`, then update your DNS `A` record to the new VM's IP (Caddy will automatically issue a new TLS certificate).
+### When the Credit Runs Out (Zero-Data-Loss Migration Runbook)
+1. **Lower DNS TTL beforehand** (at least 24 hours before migration, set the `A` record TTL to `300` seconds).
+2. **Back up** the Azure VM and copy offsite: run `deploy/scripts/backup.sh` and sync via `offsite-sync.sh` / `scp`.
+3. **Create the new VM** (e.g., Hetzner `CX22`, 4 GiB RAM, Ubuntu 24.04 LTS), apply Section 1 hardening + 2 GiB swapfile, install Docker, clone the repo, and copy `.env.prod`.
+4. **Restore** onto the new VM: start `postgres` (`up -d postgres`) and run `deploy/scripts/restore.sh <backup-dir>`.
+5. **Switch the DNS `A` record** to the new VM's static IP (Caddy will issue a new Let's Encrypt certificate once DNS propagates).
+6. **Verify** with `node deploy/scripts/smoke.mjs --base-url https://oneoff.yourdomain.com --seed-upcoming`.
+7. **Decommission** the Azure VM and resource group (`oneoff-rg`) once traffic and smoke checks pass on the new host.
 
 ---
 

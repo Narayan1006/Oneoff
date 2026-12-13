@@ -14,8 +14,9 @@
 		max_size 15MB
 	}
 
+	# Defense-in-depth deny-list; real protection is that no file_server root points at storage.
 	@blocked_internal {
-		path_regexp ^/(actuator(/|$)|swagger-ui|v3/api-docs|uploads(/|$)|storage(/|$)|previews(/|$)|public(/|$)|data(/|$)|files(/|$)|[0-9a-fA-F-]+\.(jpg|jpeg|png|zip)$)
+		path_regexp ^/(actuator(/|$)|swagger-ui|v3/api-docs|uploads(/|$)|storage(/|$)|previews(/|$)|public(/|$)|data(/|$)|files(/|$)|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\.(jpg|jpeg|png|zip)$)
 	}
 	handle @blocked_internal {
 		respond "Not found" 404
